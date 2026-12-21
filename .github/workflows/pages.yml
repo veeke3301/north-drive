@@ -3,7 +3,7 @@ name: Publish game to GitHub Pages
 on:
   push:
     branches:
-      - arena/e355a2cd-russian-driving
+      - main
   workflow_dispatch:
 
 permissions:
