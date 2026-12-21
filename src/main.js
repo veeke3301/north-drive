@@ -5,16 +5,18 @@ import {bindDriveInterruptions,pressDrivingKey} from './drive-interruptions.js';
 import {bindWebGLRecovery,restoreGraphicsState} from './webgl-recovery.js';
 import {createView} from './render.js';
 import {DUSK_ROUTE,readWinterDusk,writeWinterDusk} from './winter-dusk.js';
+import {RAIN_ROUTE,RAIN_WIPER_LABELS,RAIN_WIPER_SHORT,nextRainWiper,normalizeRainWiper,readSummerRain,writeSummerRain} from './summer-rain.js';
 import {createAudio} from './audio.js';
 import {createCar,resetCar,stepCar} from './physics.js';
-import {MAPS,normalizeSeason,readSeason,writeSeason,roadForSeason} from './season.js';
+import {MAPS,normalizeSeason,readSeason,writeSeason} from './season.js';
+import {roadForWetMode} from './wet-road.js';
 import {DEFAULT_PREFERENCES,normalizePreferences,readPreferences,writePreferences,qualityProfile} from './preferences.js';
 import {initPwa} from './pwa.js';
 import {getVehicle,VEHICLES} from './vehicles.js';
 import {readGarage,writeGarage,PAINTS,WHEEL_STYLES,selectedPaint,selectedWheels,selectedCabin,wheelOrbit,wheelZoom} from './garage.js';
 
 const by=id=>document.getElementById(id);
-const ui=Object.fromEntries(['drive','scene','hud','speed','gear','rpm','distance','trip-time','surface','tach-fill','menu','pause-menu','unsupported','start','pause','camera','camera-name','mute','resume','restart','reset-position','exit','retry','touch-wheel','menu-settings','pause-settings','settings-dialog','settings-close','settings-reset','settings-save-status','setting-muted','setting-haptics-row','cabin-alert'].map(id=>[id,by(id)]));
+const ui=Object.fromEntries(['drive','scene','hud','speed','gear','rpm','distance','trip-time','surface','tach-fill','menu','pause-menu','unsupported','start','pause','camera','camera-name','wipers','wiper-mode','mute','resume','restart','reset-position','exit','retry','touch-wheel','menu-settings','pause-settings','settings-dialog','settings-close','settings-reset','settings-save-status','setting-muted','setting-haptics-row','cabin-alert'].map(id=>[id,by(id)]));
 const audio=createAudio(),held=new Set(),contacts=new Map();
 const pedals=Array.from(document.querySelectorAll('[data-input]'));
 const fields=Array.from(document.querySelectorAll('[data-pref]'));
@@ -292,31 +294,49 @@ function show(next){
  audio.setActive(state==='driving'||(state==='garage'&&engine));
 }
 const routeSelect=by('season-select');
-let season=readSeason(store()),routeRoad=roadForSeason(season);
+let season=readSeason(store());
 let winterDusk=season==='winter'&&readWinterDusk(store());
-const selectedRoute=()=>season==='winter'&&winterDusk?DUSK_ROUTE:season;
+let summerRain=season==='summer'&&readSummerRain(store());
+let routeRoad=roadForWetMode(season,summerRain);
+let wiperMode=normalizeRainWiper(getSetting('wiperMode','auto'));
+const selectedRoute=()=>winterDusk?DUSK_ROUTE:summerRain?RAIN_ROUTE:season;
+function syncWiperControls(){
+ ui.wipers.hidden=!summerRain;ui.drive.dataset.wipers=summerRain?wiperMode:'off';
+ ui.wipers.dataset.mode=wiperMode;ui['wiper-mode'].textContent=RAIN_WIPER_SHORT[wiperMode];
+ ui.wipers.setAttribute('aria-label','Дворники: '+RAIN_WIPER_LABELS[wiperMode]+'. Сменить режим.');
+ ui.wipers.title='Дворники: '+RAIN_WIPER_LABELS[wiperMode]+' (E)';
+ view?.setWiperMode(wiperMode);
+}
+function cycleWipers(){
+ if(state!=='driving'||!summerRain)return;
+ wiperMode=nextRainWiper(wiperMode);saveSetting('wiperMode',wiperMode);syncWiperControls();
+}
 const routeDescription=by('route-description'),winterDescription=routeDescription.textContent;
 function syncRoute(){
  const map=MAPS[season],names=[by('route-hud-name'),by('route-pause-name')];
  routeSelect.value=selectedRoute();ui.drive.dataset.season=season;
- ui.drive.dataset.winterDusk=String(winterDusk);
- for(const node of names)node.textContent=winterDusk?'СЕВЕРНЫЙ ЛЕС · СУМЕРКИ':map.name.toLocaleUpperCase('ru');
+ ui.drive.dataset.winterDusk=String(winterDusk);ui.drive.dataset.summerRain=String(summerRain);
+ for(const node of names)node.textContent=winterDusk?'СЕВЕРНЫЙ ЛЕС · СУМЕРКИ':summerRain?
+   (node===names[0]?'ГЛУБИНКА · ДОЖДЬ':'РУССКАЯ ГЛУБИНКА · ДОЖДЬ'):map.name.toLocaleUpperCase('ru');
  by('route-id').textContent='МАРШРУТ '+map.number;
- by('route-card-number').textContent=map.number;by('route-card-label').textContent=map.label;
+ by('route-card-number').textContent=map.number;by('route-card-label').textContent=summerRain?'ЛЕТНИЙ МАРШРУТ · ДОЖДЬ':map.label;
  by('route-card-name').textContent=map.name;
- routeDescription.textContent=winterDusk?'Синие сумерки в тайге, снег в свете фар.':season==='winter'?winterDescription:map.description;
- view?.setSeason(season);view?.setWinterDusk(winterDusk);
+ routeDescription.textContent=winterDusk?'Синие сумерки в тайге, снег в свете фар.':summerRain?
+   'Мокрая дорога, дождь и рабочие дворники. Режим щёток: кнопка рядом с камерой или E.':season==='winter'?winterDescription:map.description;
+ view?.setSeason(season);view?.setWinterDusk(winterDusk);view?.setSummerRain(summerRain);syncWiperControls();
 }
 routeSelect.addEventListener('change',()=>{
  if(state!=='menu'){routeSelect.value=selectedRoute();return;}
- winterDusk=routeSelect.value===DUSK_ROUTE;
- season=normalizeSeason(routeSelect.value);routeRoad=roadForSeason(season);
+ winterDusk=routeSelect.value===DUSK_ROUTE;summerRain=routeSelect.value===RAIN_ROUTE;
+ season=summerRain?'summer':normalizeSeason(routeSelect.value);routeRoad=roadForWetMode(season,summerRain);
  if(season==='winter')writeWinterDusk(store(),winterDusk);
+ else writeSummerRain(store(),summerRain);
  const nextCar=createCar(garage.vehicle);nextCar.surface=routeRoad(0).surface;
  car=nextCar;writeSeason(store(),season);syncRoute();drawHud();
 });
 function begin(){
  engine=false;lights=false;syncGarage();car=createCar(garage.vehicle);car.surface=routeRoad(0).surface;uiLast=-1;
+ view?.resetWindshield();
  audio.unlock();show('driving');
  if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
  drawHud();
@@ -386,6 +406,7 @@ ui.restart.addEventListener('click',begin);
 ui.exit.addEventListener('click',()=>{car=createCar(garage.vehicle);show('menu');ui.start.focus({preventScroll:true});});
 ui['reset-position'].addEventListener('click',()=>{resetCar(car);drawHud();pause();});
 ui.camera.addEventListener('click',toggleCamera);
+ui.wipers.addEventListener('click',cycleWipers);
 ui.mute.addEventListener('click',toggleMute);
 ui.retry.addEventListener('click',()=>location.reload());
 window.addEventListener('keydown',e=>{
@@ -393,13 +414,14 @@ window.addEventListener('keydown',e=>{
  if(state==='settings'){if(e.key==='Escape'&&typeof settings.showModal!=='function')closeSettings();return;}
  if(state==='garage'){if(e.key==='Escape'){e.preventDefault();exitGarage();}return;}
  if(state==='menu')return;
- if((keys[e.code]&&state==='driving')||['Escape','KeyC','KeyM','KeyR','KeyH'].includes(e.code)){
+ if((keys[e.code]&&state==='driving')||(e.code==='KeyE'&&summerRain&&state==='driving')||['Escape','KeyC','KeyM','KeyR','KeyH'].includes(e.code)){
    e.preventDefault();
    if(keys[e.code]&&state==='driving'){if(pressDrivingKey(held,e))audio.unlock();return;}
    if(e.repeat)return;
    if(e.code==='Escape')pause();
    if(state!=='driving')return;
    if(e.code==='KeyC')toggleCamera();
+   if(e.code==='KeyE')cycleWipers();
    if(e.code==='KeyM')toggleMute();
    if(e.code==='KeyR'){resetCar(car);drawHud();}
    if(e.code==='KeyH')ui.drive.classList.toggle('hud-hidden');
@@ -472,7 +494,7 @@ function loop(now){
 }
 syncView();applyPreferences();syncGarage();syncOrbit();car.surface=routeRoad(0).surface;syncRoute();drawHud();initPwa();initFullscreen();
 try {
- view=createView(ui.scene,{...prefs,season,winterDusk});
+ view=createView(ui.scene,{...prefs,season,winterDusk,summerRain,wiperMode});
  bindWebGLRecovery(ui.scene,{suspend:suspendGraphics,restore:resumeGraphics});
  syncGarage();frameId=requestAnimationFrame(loop);
 }

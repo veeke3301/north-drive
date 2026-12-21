@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {DUSK_CLIMATE,DUSK_ROUTE} from './winter-dusk.js';
+import {RAIN_CLIMATE,RAIN_ROUTE} from './summer-rain.js';
 
 const CLIMATES=Object.freeze({
  winter:Object.freeze({
@@ -21,7 +22,7 @@ const smooth=x=>x*x*(3-2*x);
 const color=hex=>new T.Color(hex);
 const SHADOW_HALF=25;
 export function climateProfile(season){
- return season===DUSK_ROUTE?DUSK_CLIMATE:season==='summer'?CLIMATES.summer:CLIMATES.winter;
+ return season===DUSK_ROUTE?DUSK_CLIMATE:season===RAIN_ROUTE?RAIN_CLIMATE:season==='summer'?CLIMATES.summer:CLIMATES.winter;
 }
 
 // One camera-centered sky draw, with the same four broad noise octaves as

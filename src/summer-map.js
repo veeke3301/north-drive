@@ -19,6 +19,11 @@ const palette={
 const terrainMat=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.97,side:T.DoubleSide});
 const cropMat=farmlandMaterial(terrainMat);
 const roadMat=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.86,side:T.DoubleSide});
+export const SUMMER_PAVEMENT='summer-pavement';
+export function summerRoadMaterial(texture){
+ if(texture&&!roadMat.map){roadMat.map=texture;roadMat.needsUpdate=true;}
+ return roadMat;
+}
 const natural=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.94,side:T.DoubleSide});
 const brushMat=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:1,side:T.DoubleSide});
 const dummy=new T.Object3D();
@@ -97,14 +102,13 @@ function batch(group,geometry,mat,list,shadow=false){
  }
  mesh.castShadow=shadow;mesh.receiveShadow=shadow;mesh.computeBoundingSphere();group.add(mesh);
 }
-export function createSummerChunk(index,mobile,texture){
+export function createSummerChunk(index,mobile,texture,pavement=summerRoadMaterial(texture)){
  const start=index*CHUNK,rng=seeded(index*1345+678),group=new T.Group(),summerAssets=getSummerAssets();
- if(texture&&!roadMat.map){roadMat.map=texture;roadMat.needsUpdate=true;}
  const ox=road(start).x,oz=-start,pond=pondSite(index,'summer',road,terrain);
  const field=fieldForTile(index,road,summerLandscape);
  const ground=pond?(s,o,h)=>pondTerrain(pond,s,o,terrain,road,h):terrain;
  const point=(s,o,y,h=road(s))=>{const [x,v,z]=worldPoint(s,o,y,h);return [x-ox,v,z-oz];};
- group.add(ribbon(start,roadCols,true,point));
+ const strip=ribbon(start,roadCols,true,point);strip.name=SUMMER_PAVEMENT;strip.material=pavement;group.add(strip);
  for(const side of [-1,1]){
    const basin=pond?.side===side?pond:null;
    // Refine only beyond the drivable verge and only for the affected tile.

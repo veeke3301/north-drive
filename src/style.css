@@ -178,3 +178,18 @@ kbd{font:650 10px system-ui;display:inline-block;padding:1px 4px;margin-right:2p
 #garage-body-credit a{color:#d9e7f2;text-decoration:underline;text-underline-offset:2px}
 @media(min-width:541px){#garage-body-row select{max-width:139px}}
 @media(max-width:540px){#garage-body-row{grid-column:span 6}#garage-body-row select{flex:1}}
+
+#wipers{display:flex;align-items:center;justify-content:center;gap:4px;min-width:45px;padding-inline:8px;font-size:9px}
+#wipers svg{width:18px;height:18px;flex:none}
+#wipers[data-mode="off"]{color:#b4c1cc}
+@media(max-width:450px){
+ #drive[data-summer-rain=true] .tools{flex-wrap:wrap;justify-content:flex-end}
+ #drive[data-summer-rain=true] .journey .overline{letter-spacing:.07em}
+ #wipers{gap:2px;min-width:44px;padding-inline:4px}
+}
+/* In low landscape, the Toyota credit can lift the console over the zoom pair. */
+@media(max-height:310px) and (orientation:landscape){
+ .garage-zoom{top:max(8px,env(safe-area-inset-top));right:max(106px,calc(env(safe-area-inset-right) + 93px));grid-auto-flow:column;z-index:1}
+ .garage-zoom button{width:44px;min-height:44px}
+ .garage-hint{display:none}
+}
