@@ -21,9 +21,9 @@ export function createCar(vehicleId=DEFAULT_VEHICLE_ID){
  return {vehicleId:profile.id,s:0,offset:1.55,yaw:0,v:0,vy:0,omega:0,steer:0,gear:1,rpm:profile.idleRpm,speed:0,
    distance:0,time:0,slip:0,spin:0,accel:0,roll:0,shiftTime:0,reverseHold:0,driftBlend:0,surface:'snow'};
 }
-export function resetCar(c) {
+export function resetCar(c,road=sampleRoad(c.s)) {
  const {vehicleId,s,distance,time}=c;
- Object.assign(c,createCar(vehicleId),{s,distance,time});
+ Object.assign(c,createCar(vehicleId),{s,distance,time,surface:road.surface??'asphalt'});
 }
 export function stepCar(c,input,dt,road=sampleRoad(c.s)){
  if (!(dt>0)) return c;
@@ -97,10 +97,27 @@ export function stepCar(c,input,dt,road=sampleRoad(c.s)){
  const fLong=fRequest*fScale,rLong=rRequest*rScale;
  const fLat=fTurn*fScale,rLat=rTurn*rScale;
  const a=(fLong*Math.cos(angle)+rLong-fLat*Math.sin(angle)-drag-mass*9.81*(road.grade??0))/mass;
- c.accel=smooth(c.accel,a,0.15);
+ const yawCoupling=c.omega*c.vy;
+ let parked=false,acceleration=a;
+ // The parking brake can apply static force at zero wheel speed. The rear
+ // tyres must be able to supply the required impulse; propulsion bypasses it.
+ const sideways=Math.abs(c.vy);
+ if(hand&&gas===0&&speed<.25&&sideways<.12){
+   const desiredRear=rLong-mass*(c.v/h+a+yawCoupling);
+   const rearReserve=Math.sqrt(Math.max(0,maxR*maxR-rLat*rLat));
+   const hold=Math.min(rearReserve,(8000+b*3600)*massScale);
+   if(hold>0){
+     const appliedRear=clamp(desiredRear,-hold,hold);
+     const nearStop=clamp((.25-speed)/.19,0,1)*clamp((.12-sideways)/.08,0,1);
+     const blend=nearStop*nearStop*(3-2*nearStop);
+     parked=blend===1&&appliedRear===desiredRear;
+     acceleration=parked?-c.v/h-yawCoupling:a+blend*(appliedRear-rLong)/mass;
+   }
+ }
+ c.accel=smooth(c.accel,acceleration,0.15);
  const cross=(fLat*Math.cos(angle)+rLat+fLong*Math.sin(angle))/mass;
  const torque=LF*(fLat*Math.cos(angle)+fLong*Math.sin(angle))-LR*rLat;
- const newV=clamp(c.v+h*(a+c.omega*c.vy),-p.reverseLimit,p.forwardLimit);
+ const newV=parked?0:clamp(c.v+h*(acceleration+yawCoupling),-p.reverseLimit,p.forwardLimit);
  c.v=(Math.sign(newV)!==Math.sign(c.v) && c.v!==0 && (b>0||hand) && gas===0)?0:newV;
  if (Math.abs(c.v)<3) {
    c.vy *= Math.exp(-h*6);

@@ -30,14 +30,31 @@ export function makeWindshieldFilm(cfg,{mobile=false,seed=48713}={}){
    {x:.229,y:-.015,inner:.154,outer:.427,park:.093,top:2.084},
    {x:.657,y:-.020,inner:.144,outer:.333,park:.139,top:1.817},
  ];
- let rain=0,mode='off',phase=0,cycle=null,pause=0,incoming=0,countCleared=0,flights=0,dryTime=0;
- const schedule=()=>mode==='auto'?(rain>=.62?modes.fast:rain>=.33?modes.medium:rain>.025?modes.slow:null):modes[mode];
+ let rain=0,snow=0,mode='off',phase=0,cycle=null,pause=0,incoming=0,countCleared=0,flights=0,dryTime=0;
+ const kind=()=>rain>.001?'rain':snow>.001?'snow':null;
+ const schedule=()=>mode==='auto'?
+   (kind()==='snow'?(snow>=.74?modes.medium:snow>=.20?modes.slow:null):
+    rain>=.62?modes.fast:rain>=.33?modes.medium:rain>.025?modes.slow:null):modes[mode];
  const angle=(blade,p)=>mix(blade.park,blade.top,smooth(1-Math.abs(2*p-1)));
- function emit(){
-   if(particles.length>=capacity)return;
-   const y=rand()*aspect,xMin=y/aspect*taper;
-   const r=.0027+rand()**1.95*.0075;
-   particles.push({x:mix(xMin+.012,1-xMin-.012,rand()),y,r,sheen:rand(),phase:rand()*Math.PI*2});
+ function emit(kind){
+   const budget=kind==='snow'?Math.floor(capacity*.72):capacity;
+   if(particles.length>=budget)return;
+   if(kind==='snow'){
+     // Crystals settle irregularly. The cool upper/side rim collects more
+     // than the portion of the windshield close to the warm dash. There
+     // is no full-pane opacity blanket, so a dirty peripheral strip never
+     // causes an opaque curtain across the road.
+     const edge=rand()<.49,fromTop=rand()<.68;
+     const y=edge&&fromTop?aspect*(.68+rand()*.32):rand()*aspect;
+     const lo=y/aspect*taper+.016,hi=1-lo;
+     const x=edge&&!fromTop?(rand()<.5?lo+.13*rand():hi-.13*rand()):mix(lo,hi,rand());
+     const r=.0026+rand()**1.65*.0052;
+     particles.push({x,y,r,sheen:rand(),phase:rand()*Math.PI*2,flake:true});
+   }else{
+     const y=rand()*aspect,xMin=y/aspect*taper;
+     const r=.0027+rand()**1.95*.0075;
+     particles.push({x:mix(xMin+.012,1-xMin-.012,rand()),y,r,sheen:rand(),phase:rand()*Math.PI*2});
+   }
  }
  function sweep(from,to){
    if(from===to||!particles.length)return;
@@ -74,7 +91,13 @@ export function makeWindshieldFilm(cfg,{mobile=false,seed=48713}={}){
    }
  }
  function configure(next={}){
+   const before=kind();
    if(next.rain!==undefined)rain=cap(next.rain);
+   if(next.snow!==undefined)snow=cap(next.snow);
+   const after=kind();
+   if(after&&before!==after&&particles.some(p=>Boolean(p.flake)!==(after==='snow'))){
+     particles.length=0;countCleared=0;phase=0;cycle=null;pause=0;incoming=0;
+   }
    if(WIPER_MODES.includes(next.wipers)&&next.wipers!==mode){
      mode=next.wipers;pause=0; // immediate engagement; an existing sweep parks first.
    }
@@ -83,16 +106,19 @@ export function makeWindshieldFilm(cfg,{mobile=false,seed=48713}={}){
    const seconds=cap(dt,0,.25);
    if(!seconds)return;
    // A selected dry cabin has no overlay; any old film drains while hidden.
-   if(rain<=.001){
+   const weather=kind();
+   if(!weather){
      dryTime+=seconds;
      if(dryTime>.42)particles.length=0;
      countCleared=0;phase=0;cycle=null;pause=0;incoming=0;
      return;
    }
    dryTime=0;
-   incoming+=seconds*(2+28*rain);
-   while(incoming>=1){incoming--;emit();}
-   if(!reducedMotion){
+   incoming+=seconds*(weather==='snow'?1+13*snow:2+28*rain);
+   while(incoming>=1){incoming--;emit(weather);}
+   // Snow crystals adhere to the cold glass; unlike drops, a flake is not
+   // dragged across the pane by the car's speed in a single frame.
+   if(!reducedMotion&&weather==='rain'){
      const airflow=cap(positive(speed)/145),pull=(airflow-.25)*.017;
      for(let i=particles.length-1;i>=0;i--){
        const d=particles[i],mass=.5+d.r*72;
@@ -110,8 +136,28 @@ export function makeWindshieldFilm(cfg,{mobile=false,seed=48713}={}){
      return {pivot:[x(b.x),b.y],base:at(b.inner),tip:at(b.outer),angle:a};
    });
  }
- function reads(){return {rain,mode,phase,moving:!!cycle,drops:particles.length,cleared:countCleared,sweeps:flights,mirrored,capacity};}
- return {aperture,configure,step,endpoints,reads,particles,isWet:()=>rain>.001};
+ function reads(){return {rain,mode,phase,moving:!!cycle,drops:particles.length,cleared:countCleared,sweeps:flights,mirrored,capacity,
+   ...(kind()==='snow'?{snow,flakes:particles.length}:null)};}
+ return {aperture,configure,step,endpoints,reads,particles,hasFilm:()=>kind()!==null};
+}
+
+function paintCrystal(ctx,{x,y,r,sheen,phase}){
+ // Original silhouette and frosted branch marks, not beads of liquid or an
+ // imported snow sprite. Keep alpha well below a solid white screen.
+ ctx.beginPath();
+ for(let i=0;i<9;i++){
+   const angle=phase+i*Math.PI*2/9;
+   const length=r*(.44+(i%3)*.10+sheen*.11);
+   const px=x+Math.cos(angle)*length,py=y+Math.sin(angle)*length*.83;
+   if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+ }
+ ctx.closePath();ctx.fillStyle='rgba(190,213,223,.46)';ctx.fill();
+ ctx.beginPath();
+ for(let i=0;i<5;i++){
+   const angle=phase+i*Math.PI*2/5,len=r*(.75+((i+2)%3)*.10);
+   ctx.moveTo(x,y);ctx.lineTo(x+Math.cos(angle)*len,y+Math.sin(angle)*len*.87);
+ }
+ ctx.strokeStyle='rgba(222,239,244,.58)';ctx.lineWidth=.00081+sheen*.00065;ctx.stroke();
 }
 
 function paneGeometry({lower,upper,taper}){
@@ -147,7 +193,9 @@ export function makeWindshield(cfg,{mobile=false,seed,createCanvas=()=>document.
    const w=canvas.width,h=canvas.height;
    ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,w,h);
    ctx.setTransform(w,0,0,-h/aspect,0,h);
-   for(const {x,y,r,sheen} of state.particles){
+   for(const d of state.particles){
+     if(d.flake){paintCrystal(ctx,d);continue;}
+     const {x,y,r,sheen}=d;
      const k=.74+.48*sheen;
      ctx.beginPath();ctx.ellipse(x,y,r*.79,r*k,-.20,0,Math.PI*2);
      ctx.fillStyle='rgba(29,43,51,.24)';ctx.fill();
@@ -170,7 +218,7 @@ export function makeWindshield(cfg,{mobile=false,seed,createCanvas=()=>document.
    texture.needsUpdate=true;
  }
  function update({active=false,dt=0,speed=0,reducedMotion=false}={}){
-   const wet=state.isWet();
+   const wet=state.hasFilm();
    if(active)state.step(dt,{speed,reducedMotion});
    const next=active&&wet;
    mesh.visible=next;
