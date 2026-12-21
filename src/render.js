@@ -1,15 +1,17 @@
 import * as T from 'three';
 import {CHUNK,sampleRoad,worldPoint,terrainElevation,seeded} from './road.js';
+import {vegetation,winterBiome} from './vegetation.js';
+import {chunkOrigin,planChunkWindow} from './road-stream.js';
 
-const PI=Math.PI, clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
+const PI=Math.PI, TAU=2*PI, clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 const vec=(...a)=>new T.Vector3(...a);
 const pal=(hex)=>new T.Color(hex);
 const m=(color,roughness=.68,metalness=0,more={})=>new T.MeshStandardMaterial({color,roughness,metalness,...more});
 const ground=m(0xffffff,.93,0,{vertexColors:true,side:T.DoubleSide});
 const asphalt=m(0xffffff,.87,0,{vertexColors:true,side:T.DoubleSide});
 const paint=m(0xfaf0d2,.74);
-const trunkM=m(0x59666e,.98,0,{vertexColors:false});
-const pineM=m(0xffffff,.98,0,{vertexColors:true,side:T.DoubleSide});
+const foliageMat=m(0xffffff,1,0,{vertexColors:true,side:T.DoubleSide});
+const brushMat=m(0xffffff,1,0,{vertexColors:true,side:T.DoubleSide});
 const signM=m(0x31526b,.72);
 const dark=m(0x21272e,.78);
 const rubber=m(0x1b2024,.92);
@@ -38,19 +40,43 @@ function asphaltTexture(){
  tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;return tex;
 }
 
+function snowRelief(){
+ const rng=seeded(81),canvas=document.createElement('canvas');canvas.width=canvas.height=256;
+ const cx=canvas.getContext('2d',{alpha:false}), img=cx.createImageData(256,256);
+ for(let y=0;y<256;y++) for(let x=0;x<256;x++){
+   const k=(y*256+x)*4, fx=x*TAU/256,fy=y*TAU/256;
+   const shade=197+rng()*30+10*Math.sin(fx*7+Math.sin(fy*10))+
+     9*Math.sin(fy*3+fx*5)+6*Math.cos(fy*19-fx*13)+3*Math.sin(fx*46+fy*31);
+   img.data[k]=shade;img.data[k+1]=shade;img.data[k+2]=shade;img.data[k+3]=255;
+ }
+ cx.putImageData(img,0,0);
+ const tex=new T.CanvasTexture(canvas);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=4;return tex;
+}
+
+function snowSprite(){
+ const c=document.createElement('canvas');c.width=c.height=32;
+ const cx=c.getContext('2d'),g=cx.createRadialGradient(16,16,1,16,16,15);
+ g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.21,'rgba(255,255,255,.91)');
+ g.addColorStop(.51,'rgba(255,255,255,.42)');g.addColorStop(1,'rgba(255,255,255,0)');
+ cx.fillStyle=g;cx.fillRect(0,0,32,32);return new T.CanvasTexture(c);
+}
+
 function assetSky(scene){
  const mat=new T.ShaderMaterial({
-  uniforms:{top:{value:pal(0x678eaa)},horizon:{value:pal(0xb6bac6)},sun:{value:pal(0xf5c4a4)}, sunDir:{value:vec(-.47,.135,-.87).normalize()}},
+  uniforms:{top:{value:pal(0x477792)},horizon:{value:pal(0xa6b6bf)},sun:{value:pal(0xffcc9a)},sunDir:{value:vec(-.60,.13,-.78).normalize()}},
   vertexShader:`varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`uniform vec3 top,horizon,sun,sunDir; varying vec3 v;
     float hash(vec2 p){return fract(sin(dot(p,vec2(57.21,105.97)))*4231.47);}
     float noise(vec2 p){vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
     void main(){vec3 d=normalize(v);float h=max(d.y,0.); float glow=max(dot(sunDir,d),0.);
-    vec3 col=mix(horizon,top,1.-exp(-h*5.));col=mix(col,sun,pow(glow,10.)*.56);
-    vec2 p=d.xz/(max(.05,h)+.07)*vec2(1.7,3.8);float f=.57*noise(p)+.28*noise(p*2.08)+.15*noise(p*4.15);
-    float c=smoothstep(.38,.70,f)*smoothstep(.012,.15,h);
-    col=mix(col,mix(vec3(.29,.34,.43),sun,pow(glow,4.)*.52),c*.52);
-    col+=sun*pow(glow,700.)*1.95;gl_FragColor=vec4(col,1.);
+    vec3 col=mix(horizon,top,1.-exp(-h*4.9)); col=mix(col,sun,pow(glow,11.)*exp(-h*3.)*.84);
+    vec2 p=d.xz/(max(.05,h)+.09)*vec2(1.7,3.8);float f=.54*noise(p)+.28*noise(p*2.08)+.12*noise(p*4.15)+.06*noise(p*8.21);
+    float c=smoothstep(.35,.68,f)*smoothstep(.006,.17,h);
+    vec3 lightEdge=mix(vec3(.32,.43,.50),sun,pow(glow,7.)*.6);
+    vec3 shade=mix(vec3(.21,.29,.36),lightEdge,smoothstep(.37,.54,f));
+    col=mix(col,shade,c*.75);
+    float disc=smoothstep(.99951,.99976,glow);
+    col+=sun*(pow(glow,185.)*.21+disc*2.1)*mix(1.,.55,c);gl_FragColor=vec4(col,1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     }`,
@@ -60,25 +86,31 @@ function assetSky(scene){
  sky.renderOrder=-10;scene.add(sky);return sky;
 }
 
-function ribbon(start,rows,columns,kind,mat){
+function ribbon(start,rows,columns,kind,mat,point){
  const pos=[],col=[],uv=[],indices=[];
- const lane=pal(0x656e76), groove=pal(0x303d48), ice=pal(0x7d8f9a), flake=pal(0xbcc9cf), bank=pal(0xd0dce4), shadow=pal(0x9aafbe);
+ const lane=pal(0x656c71), groove=pal(0x354049), ice=pal(0x7b929c), flake=pal(0xc5d5d9), bank=pal(0xd2dce0), shadow=pal(0x95afb9), gravel=pal(0x808c90);
  for(let i=0;i<=rows;i++){
    const s=start+i*CHUNK/rows, h=sampleRoad(s);
    for(let j=0;j<columns.length;j++){
      let u=columns[j],edge=h.width*.5;
      let x=kind==='road'?edge*u:Math.sign(u)*(edge+Math.abs(u));
      const terrain=kind==='road'?0:terrainElevation(s,x)-.018;
-     pos.push(...worldPoint(s,x,terrain,h));
+     pos.push(...point(s,x,terrain,h));
      let color;
      if(kind==='road'){
-       const track=Math.exp(-((Math.abs(u)-.45)**2)/.048), rim=Math.abs(u)**5;
-       color=lane.clone().lerp(groove,track*.54).lerp(ice,h.ice*(.82-track*.33)).lerp(flake,clamp(rim*.80+h.snow*(.68-track*.54),0,.87));
+       const weave=.04*Math.sin(s*.11)+.02*Math.sin(s*.38)+.009*Math.sin(s*.91);
+       const track=Math.exp(-((Math.abs(u+weave)-.47)**2)/.040),rim=Math.abs(u)**7;
+       const dirty=.06*Math.sin(s*.71+u*5)+.058*Math.cos(s*.27-u*9);
+       color=lane.clone().lerp(groove,track*.70).lerp(ice,h.ice*(.82-track*.38))
+           .lerp(flake,clamp(rim*.82+h.snow*(.69-track*.63)+dirty,0,.92));
      } else {
-       const wave=.28+.16*Math.cos(s*.11+x*.38)+.21*Math.sin(s*.04-x*.45);
-       color=bank.clone().lerp(shadow,clamp(wave,0,.68));
+       const wave=.11+.11*Math.cos(s*.11+x*.38)+.17*Math.sin(s*.04-x*.45)+.11*Math.sin(s*.44+x*.90);
+       const shoulder=Math.max(0,1.9-(Math.abs(x)-edge))/1.9;
+       const twigShade=(1-winterBiome(s,Math.sign(x)).meadow)*.076;
+       color=bank.clone().lerp(shadow,clamp(wave+twigShade,0,.58))
+          .lerp(gravel,shoulder*(.10+.16*Math.sin(s*.17+x*.21)**2));
      }
-     col.push(color.r,color.g,color.b);uv.push(x/4,s/4);
+     col.push(color.r,color.g,color.b);uv.push(x/(kind==='road'?4:6),(s-start)/(kind==='road'?4:8));
      if(i>0&&j>0){const n=i*columns.length+j;indices.push(n-columns.length-1,n-columns.length,n,n-columns.length-1,n,n-1);}
    }
  }
@@ -86,34 +118,30 @@ function ribbon(start,rows,columns,kind,mat){
  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
  geo.setAttribute('color',new T.Float32BufferAttribute(col,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
  geo.setIndex(indices);geo.computeVertexNormals();
- const a=new T.Mesh(geo,mat);a.receiveShadow=true;return a;
-}
-const cylinder=new T.CylinderGeometry(.68,1,1,6);
-function spruceTier(seed) {
- const rng=seeded(seed), points=[], colors=[], idx=[], branches=20, rings=5;
- const fir=pal(0x536e73), deep=pal(0x233d44), snow=pal(0xc9d8e1);
- const widths=[], hangs=[], patches=[];
- for(let a=0;a<branches;a++){widths.push((a%2?.54:.95)+rng()*.18);hangs.push((rng()-.5)*.24);patches.push(rng());}
- for(let r=0;r<rings;r++){
-   const h=[-.5,-.35,-.10,.17,.50][r], profile=[.79,1,.65,.38,.015][r];
-   for(let a=0;a<branches;a++){
-     const az=a*(PI*2/branches),rad=profile*widths[a],drift=.06*(r/(rings-1));
-     points.push(Math.cos(az)*rad+drift,h+hangs[a]*(1-r/(rings-1)),Math.sin(az)*rad);
-     const snowLevel=r===0?.025:r===1?Math.max(0,patches[a]-.46):r===2?Math.min(.95,patches[a]+.20):.60+patches[a]*.33;
-     const c=deep.clone().lerp(fir,r*.15 + (a%2)*.14).lerp(snow,snowLevel);
-     colors.push(c.r,c.g,c.b);
-     if(r>0){const prev=(r-1)*branches,k=prev+a,n=prev+(a+1)%branches;idx.push(k,n,n+branches,k,n+branches,k+branches);}
+ // Use two-sided finite differences at tile edges so adjacent normals do not
+ // depend on which half of the same continuous slope a tile happens to own.
+ const normals=geo.getAttribute('normal');
+ const sample=(s,u)=>{
+   const h=sampleRoad(s),edge=h.width*.5;
+   const o=kind==='road'?edge*u:Math.sign(u)*(edge+Math.abs(u));
+   return point(s,o,kind==='road'?0:terrainElevation(s,o)-.018,h);
+ };
+ for(const row of [0,rows]){
+   const s=start+row*CHUNK/rows,h=CHUNK/rows;
+   for(let j=0;j<columns.length;j++){
+     const u=columns[j],l=sample(s,columns[Math.max(0,j-1)]),r=sample(s,columns[Math.min(columns.length-1,j+1)]);
+     const back=sample(s-h,u),front=sample(s+h,u);
+     const wx=r[0]-l[0],wy=r[1]-l[1],wz=r[2]-l[2];
+     const dx=front[0]-back[0],dy=front[1]-back[1],dz=front[2]-back[2];
+     const nx=wy*dz-wz*dy,ny=wz*dx-wx*dz,nz=wx*dy-wy*dx,mag=Math.hypot(nx,ny,nz)||1;
+     normals.setXYZ(row*columns.length+j,nx/mag,ny/mag,nz/mag);
    }
  }
- const geo=new T.BufferGeometry();
- geo.setAttribute('position',new T.Float32BufferAttribute(points,3));
- geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.setIndex(idx);geo.computeVertexNormals();return geo;
+ const a=new T.Mesh(geo,mat);a.receiveShadow=true;return a;
 }
-const foliage=[spruceTier(41),spruceTier(123)];
 const box=new T.BoxGeometry(1,1,1);
 const matrix=new T.Matrix4(),obj=new T.Object3D();
-const barkColors=[0x45535b,0x69727a,0xbec5c8];
-const needles=[0xe9f1f3,0xe5edef,0xf5f3ed,0xe9e9ee,0xeff4f7];
+const tints=[0xc9d2c7,0xf5f2e5,0xc0cbd0,0xe9efe6,0xc9d1c5,0xc3cbc0,0xcdd4d6]; 
 function instances(geometry,material,list,shadow=false) {
  if(!list.length)return null;
  const mesh=new T.InstancedMesh(geometry,material,list.length);
@@ -127,53 +155,82 @@ function instances(geometry,material,list,shadow=false) {
 }
 
 function createChunk(i,mobile){
- const rng=seeded(i*237+618), start=i*CHUNK, group=new T.Group();
- group.add(ribbon(start,32,[-1,-.82,-.68,-.46,-.24,0,.24,.46,.68,.82,1],'road',asphalt));
- group.add(ribbon(start,32,[-88,-42,-23,-12,-6,-2,-.01],'snow',ground),
-           ribbon(start,32,[.01,2,6,12,23,42,88],'snow',ground));
- const tree=[],branch=[],needlesL=[[],[]],marks=[],poles=[],signs=[];
- const density=.62+.35*Math.cos(start/199)+.14*Math.sin(start/53);
- const trees=Math.round((mobile?68:104)*density)+22;
- for(let j=0;j<trees;j++){
-   const s=start+rng()*CHUNK, h=sampleRoad(s), side=rng()<.5?-1:1;
-   const edge=h.width/2;const offset=side*(edge+2.7+Math.pow(rng(),1.42)*64);
-   const p=worldPoint(s,offset,terrainElevation(s,offset),h);
-   const height=3.9+rng()*7.8, yaw=rng()*PI*2, r=.9+height*.145;
-   const birch=rng()<.13, tilt=(rng()-.5)*.11;
-   tree.push([p[0],p[1]+height*.42,p[2],.10+height*.009,height*.84,.10+height*.009,yaw,birch?barkColors[2]:barkColors[j%2],tilt]);
-   if(birch){
-     for(let q=0;q<4;q++){
-       const sign=q%2===0?-1:1;
-       branch.push([p[0]+sign*(.20+q*.065),p[1]+height*(.45+q*.13),p[2],.033,height*.29,.037,yaw+q*.9,barkColors[2],sign*.47]);
+ const rng=seeded(i*237+618),start=i*CHUNK,group=new T.Group();
+ const [ox,oz]=chunkOrigin(i);
+ const point=(s,o,y,h)=>{const a=worldPoint(s,o,y,h);return [a[0]-ox,a[1],a[2]-oz];};
+ group.add(ribbon(start,40,[-1,-.89,-.75,-.60,-.45,-.30,-.16,0,.16,.30,.45,.60,.75,.89,1],'road',asphalt,point));
+ const half=[.000001,.7,1.3,1.8,2.4,3.2,4.2,6,9,13,19,29,43,61,88];
+ group.add(ribbon(start,40,half.map(x=>-x).reverse(),'snow',ground,point),
+   ribbon(start,40,half,'snow',ground,point));
+
+ const spruce=[[],[],[]], birch=[[],[]], ferns=[], farSpruce=[], farBirch=[];
+ const marks=[],poles=[],signs=[];
+ const softMin=mobile?27:34,detailRadius=mobile?23:35;
+ const attempts=mobile?52:85;
+ for(let side of [-1,1]){
+   const placements=[];
+   for(let j=0;j<attempts;j++){
+     const s=start+rng()*CHUNK,h=sampleRoad(s),xsample=rng(),biome=winterBiome(s,side);
+     const clustered=.72+.35*Math.sin(s*.155+xsample*12+side*.6);
+     if(rng()>biome.cover*clustered && j>5) continue;
+     const nearGap=3.0+biome.meadow*15;
+     const dist=nearGap+Math.pow(xsample,.70)*56;
+     const offset=side*(h.width*.5+dist);
+     const near=dist<detailRadius;
+     const tall=1.5+Math.pow(rng(),.66)*(biome.meadow>.63?9.8:15.5);
+     const f=(dist<9&&rng()<.35)?.46:1, height=tall*f;
+     // Keep a minimum visual clearance between larger trunks.
+     const spread=(height>7?2.55:1.55);
+     if(placements.some(([a,b,q])=>(s-a)**2+(dist-b)**2<(spread+q)**2*.38))continue;
+     placements.push([s,dist,spread]);
+     const [x,y,z]=point(s,offset,terrainElevation(s,offset)-.02,h);
+     const yaw=TAU*rng(),lean=(rng()-.5)*.11,tint=tints[Math.floor(rng()*tints.length)];
+     if(rng()<.08+biome.grove*.75){
+       const type=rng()<.52?0:1, width=height*(.73+rng()*.52);
+       (near?birch[type]:farBirch).push([x,y,z,width,height,width,yaw,tint,lean]);
+     } else {
+       const t=Math.floor(rng()*3), r=height*(.73+rng()*.61);
+       (near?spruce[t]:farSpruce).push([x,y,z,r,height,r,yaw,tint,lean]);
      }
-   }else{
-     for(let k=0;k<4;k++){
-       const f=1-k*.174, level=.30+k*.16;
-       needlesL[(k+j)%2].push([p[0],p[1]+height*level,p[2],r*f,height*(k===3?.43:.37),r*f,yaw+k*.59,needles[(j+k)%needles.length],tilt]);
-     }
+   }
+   for(let j=0;j<(mobile?27:49);j++){
+     const s=start+rng()*CHUNK,h=sampleRoad(s),biome=winterBiome(s,side);
+     if(rng()>biome.meadow*.63+.36)continue;
+     const o=side*(h.width*.5+1.50+rng()**1.5*softMin),height=.10+rng()*.46;
+     const [x,y,z]=point(s,o,terrainElevation(s,o)-.055,h);
+     ferns.push([x,y,z,height*(.8+rng()),height,height*.88,rng()*TAU,undefined,-.10+rng()*.22]);
    }
  }
  for(let d=0;d<CHUNK;d+=8){
-   const s=start+d+2.25,h=sampleRoad(s),p=worldPoint(s,0,.026,h);
-   marks.push([...p,.096,.018,2.4,h.heading, h.snow>.67?0xc2c4bf:0xffffff]);
+   const s=start+d+2.25,h=sampleRoad(s),p=point(s,0,.025,h);
+   const wear=.45+.55*Math.sin(s*.04)**2, color = h.snow>.67 ? 0xb7bdb7 : 0xe9e6d3;
+   marks.push([...p,.089,.014,2.2*wear,h.heading,color]);
  }
  for(let d of [5,42]){
    const s=start+d,h=sampleRoad(s);
    for(let side of [-1,1]){
-     const offset=side*(h.width*.5+.71),p=worldPoint(s,offset,terrainElevation(s,offset),h);
+     const offset=side*(h.width*.5+.71),p=point(s,offset,terrainElevation(s,offset),h);
      poles.push([p[0],p[1]+.55,p[2],.055,1.10,.055,0,0xe2e7e9],
                 [p[0],p[1]+.88,p[2],.061,.12,.061,0,side<0?0xc65146:0x313e4b]);
    }
  }
  if(i%3===0){
    const s=start+32,h=sampleRoad(s),off=h.width*.5+1.10;
-   const p=worldPoint(s,off,terrainElevation(s,off),h);
+   const p=point(s,off,terrainElevation(s,off),h);
    poles.push([p[0],p[1]+1.13,p[2],.046,2.26,.046,0,0x77818a]);
    signs.push([p[0],p[1]+2.02,p[2],1.28,.43,.037,h.heading]);
-   const q=worldPoint(s-.024,off,terrainElevation(s,off),h);
+   const q=point(s-.024,off,terrainElevation(s,off),h);
    marks.push([q[0],q[1]+2.02,q[2],.90,.045,.02,h.heading,0xced0d0]);
  }
- for(let a of [instances(cylinder,trunkM,tree,true),instances(cylinder,trunkM,branch),instances(foliage[0],pineM,needlesL[0],true),instances(foliage[1],pineM,needlesL[1],true),instances(box,paint,marks),instances(box,silver,poles),instances(box,signM,signs)])if(a)group.add(a);
+ const batches=[
+   ...vegetation.spruce.map((g,n)=>instances(g,foliageMat,spruce[n],true)),
+   ...vegetation.birch.map((g,n)=>instances(g,foliageMat,birch[n],true)),
+   instances(vegetation.spruceFar,foliageMat,farSpruce),
+   instances(vegetation.birchFar,foliageMat,farBirch),
+   instances(vegetation.brush,brushMat,ferns),
+   instances(box,paint,marks),instances(box,silver,poles),instances(box,signM,signs),
+ ];
+ for(const a of batches) if(a)group.add(a);
  return group;
 }
 
@@ -304,31 +361,34 @@ export function createView(canvas){
  const mobile=matchMedia('(pointer:coarse)').matches;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const gl=new T.WebGLRenderer({canvas,antialias:!mobile,powerPreference:'high-performance'});
- gl.outputColorSpace=T.SRGBColorSpace;gl.toneMapping=T.ACESFilmicToneMapping;gl.toneMappingExposure=1.1;
+ gl.outputColorSpace=T.SRGBColorSpace;gl.toneMapping=T.ACESFilmicToneMapping;gl.toneMappingExposure=1.03;
  gl.shadowMap.enabled=!mobile;gl.shadowMap.type=T.PCFShadowMap;
- const scene=new T.Scene();scene.fog=new T.FogExp2(0xb2c2d0,mobile?.015:.0128);
+ const scene=new T.Scene();scene.fog=new T.FogExp2(0xa6b8bf,mobile?.0112:.0094);
  const sky=assetSky(scene),cam=new T.PerspectiveCamera(59,1,.045,220);
- const hemi=new T.HemisphereLight(0xd6e9fc,0x8997a2,2.1);scene.add(hemi);
- const sun=new T.DirectionalLight(0xffcdad,2.05);scene.add(sun,sun.target);
+ const hemi=new T.HemisphereLight(0xcfe3f7,0x7d8c96,1.58);scene.add(hemi);
+ const sun=new T.DirectionalLight(0xffd0a6,2.9);scene.add(sun,sun.target);
+ const bounce=new T.DirectionalLight(0xc3deef,.33);bounce.position.set(12,5,7);scene.add(bounce);
  sun.castShadow=!mobile;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-24;sun.shadow.camera.right=24;
  sun.shadow.camera.top=30;sun.shadow.camera.bottom=-24;sun.shadow.camera.far=115;sun.shadow.bias=-.0002;sun.shadow.normalBias=.08;
  if(!asphalt.map){asphalt.map=asphaltTexture();asphalt.needsUpdate=true;}
+ if(!ground.bumpMap){ground.bumpMap=snowRelief();ground.bumpScale=.058;ground.needsUpdate=true;}
  const {car,wheels}=makeCar(), {cockpit,wheelRotor,instruments}=makeCockpit();
  scene.add(car,cockpit);
  const chunks=new Map();
- const data=seeded(1914),count=mobile?118:190,flakes=new Float32Array(count*3),vals=[];
+ const sprite=snowSprite(),data=seeded(1914),count=mobile?89:152,flakes=new Float32Array(count*3),vals=[];
  for(let i=0;i<count;i++)vals.push([data()*2-1,data(),data()*2-1,.40+data()*.81]);
  const snowGeo=new T.BufferGeometry(),snowAttr=new T.BufferAttribute(flakes,3);
  snowGeo.setAttribute('position',snowAttr);snowAttr.setUsage(T.DynamicDrawUsage);
- const snowMesh=new T.Points(snowGeo,new T.PointsMaterial({color:0xe9f3fa,size:.044,opacity:.61,transparent:true,depthWrite:false}));
+ const snowMesh=new T.Points(snowGeo,new T.PointsMaterial({color:0xe7f2f7,size:.072,opacity:.53,map:sprite,transparent:true,depthWrite:false}));
  snowMesh.frustumCulled=false;scene.add(snowMesh);
  const dustCount=mobile?42:66,dust=new Float32Array(dustCount*3),dustAttr=new T.BufferAttribute(dust,3),dustGeo=new T.BufferGeometry(),dustP=[];
  for(let i=0;i<dustCount;i++)dustP.push([data(),data(),data(),data()]);
  dustGeo.setAttribute('position',dustAttr);dustAttr.setUsage(T.DynamicDrawUsage);
- const dustMat=new T.PointsMaterial({color:0xe0edf3,size:.18,opacity:0,transparent:true,depthWrite:false});
+ const dustMat=new T.PointsMaterial({color:0xe0edf3,size:.35,opacity:0,map:sprite,transparent:true,depthWrite:false});
  const dustMesh=new T.Points(dustGeo,dustMat);dustMesh.frustumCulled=false;scene.add(dustMesh);
 
  let lastView='',lastTick=0,quality=1,vw=0,vh=0,frames=0,total=0;
+ let originIndex=null,originX=0,originZ=0,lastPlan=null;
  const rover=vec(),desired=vec(),aim=vec(),smoothLook=vec(),heading=vec(),right=vec();
  function resize(){
    vw=Math.max(1,canvas.clientWidth);vh=Math.max(1,canvas.clientHeight);
@@ -339,13 +399,31 @@ export function createView(canvas){
  function frame(state,view,elapsed,dt,menu=false){
    const h=sampleRoad(state.s), rise=terrainElevation(state.s,state.offset);
    let [x,y,z]=worldPoint(state.s,state.offset,rise,h);
-   const ix=Math.floor(state.s/CHUNK),origin=ix*CHUNK;
-   z+=origin;
-   for(let j=ix-2;j<=ix+3;j++){if(!chunks.has(j)){const g=createChunk(j,mobile);chunks.set(j,g);scene.add(g);}}
-   for(const [j,g] of chunks){
-     if(j<ix-2||j>ix+3){scene.remove(g);g.traverse(n=>{if(n.isInstancedMesh)n.dispose();else if(n.isMesh)n.geometry.dispose();});chunks.delete(j);}
-     else g.position.z=origin;
+   const plan=planChunkWindow(state.s,state.v,chunks,mobile,originIndex);
+   lastPlan=plan;
+   for(const j of plan.evict){
+     const chunk=chunks.get(j);
+     scene.remove(chunk.group);
+     chunk.group.traverse(n=>{if(n.isInstancedMesh)n.dispose();else if(n.isMesh)n.geometry.dispose();});
+     chunks.delete(j);
    }
+   if(originIndex!==plan.index){
+     const [nextX,nextZ]=chunkOrigin(plan.index);
+     if(originIndex!==null){
+       const dx=originX-nextX,dz=originZ-nextZ;
+       cam.position.x+=dx;cam.position.z+=dz;
+       smoothLook.x+=dx;smoothLook.z+=dz;
+     }
+     originIndex=plan.index;originX=nextX;originZ=nextZ;
+     for(const chunk of chunks.values())chunk.group.position.set(chunk.x-originX,0,chunk.z-originZ);
+   }
+   for(const j of plan.build){
+     const group=createChunk(j,mobile),[cx,cz]=chunkOrigin(j);
+     group.position.set(cx-originX,0,cz-originZ);
+     chunks.set(j,{group,x:cx,z:cz});
+     scene.add(group);
+   }
+   x-=originX;z-=originZ;
    const yaw=h.heading-state.yaw;
    heading.set(-Math.sin(yaw),0,-Math.cos(yaw));right.set(Math.cos(yaw),0,-Math.sin(yaw));
    rover.set(x,y+.012,z);
@@ -381,8 +459,9 @@ export function createView(canvas){
    const fov=view==='cockpit'&&!menu?clamp(65+(cam.aspect<1?14:0)+state.speed*.042,64,84):clamp(53+(cam.aspect<1?23:0)+state.speed*.064,52,79);
    if(Math.abs(cam.fov-fov)>.13){cam.fov=fov;cam.updateProjectionMatrix();}
    cam.lookAt(smoothLook);sky.position.copy(cam.position);
-   if(gl.shadowMap.enabled){
-     sun.position.copy(rover).add(vec(-33,40,-37));sun.target.position.copy(rover).addScaledVector(heading,14);
+   {
+     sun.position.set(rover.x-45,rover.y+18,rover.z-44);
+     sun.target.position.copy(rover).addScaledVector(heading,5);
    }
    for(let i=0;i<count;i++){
      const [a,b,c,pace]=vals[i],n=i*3;
@@ -391,6 +470,9 @@ export function createView(canvas){
      flakes[n+2]=z+c*21+Math.cos(elapsed*.48+a*9)*1.55;
    }
    snowAttr.needsUpdate=true;
+   const pocket=winterBiome(state.s,1).gully;
+   scene.fog.density=(mobile?.0104:.0088)+pocket*.0026;
+   sun.intensity=2.58+.35*(1-pocket);
    const intensity=clamp(state.speed/140+(state.slip+state.spin)*.24,0,.45)*(h.snow>.4||state.surface==='snow'?1:.35);
    dustMat.opacity=menu?0:intensity;
    if(dustMat.opacity>.012){
@@ -408,5 +490,11 @@ export function createView(canvas){
    if(frames>=105){if(total/frames>.025&&quality>.59){quality=Math.max(.56,quality*.81);resize();}frames=0;total=0;}
    gl.render(scene,cam);
  }
- return {frame};
+ function getDiagnostics(){
+   return {chunks:[...chunks.keys()].sort((a,b)=>a-b), origin:[originX,originZ],
+     originIndex, window:lastPlan&&[lastPlan.first,lastPlan.last],
+     geometries:gl.info.memory.geometries, drawCalls:gl.info.render.calls,
+     triangles:gl.info.render.triangles};
+ }
+ return {frame,getDiagnostics};
 }

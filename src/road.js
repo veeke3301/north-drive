@@ -1,16 +1,21 @@
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const sm = (x) => {const t = clamp(x, 0, 1); return t * t * (3 - 2*t);};
-const center = s => 30*Math.sin(s/103) + 10*Math.sin(s/49) - 0.1*s;
-const elevation = s => 4.1*Math.sin(s/94) + 1.1*Math.sin(s/33);
+const slope103=60*Math.sin(.5/103),slope49=20*Math.sin(.5/49);
+const curve103=-120*Math.sin(.25/103)**2,curve49=-40*Math.sin(.25/49)**2;
+const grade94=8.2*Math.sin(.5/94),grade33=2.2*Math.sin(.5/33);
 export const CHUNK=80;
 export function sampleRoad(s) {
-  const x = center(s), y = elevation(s);
-  const a = (center(s+0.5)-center(s-0.5));
-  const b = center(s+0.5) + center(s-0.5) - 2*x;
+  const u=s/103,v=s/49,r=s/94,t=s/33;
+  const su=Math.sin(u),sv=Math.sin(v);
+  const x = 30*su + 10*sv - .1*s, y = 4.1*Math.sin(r) + 1.1*Math.sin(t);
+  // These are the same centered ±0.5 m differences as before, expanded
+  // trigonometrically so a large global X never cancels out local curvature.
+  const a = slope103*Math.cos(u) + slope49*Math.cos(v) - .1;
+  const b = curve103*su + curve49*sv;
   const climate = (Math.sin(s/130-1.6)+0.4*Math.sin(s/47-1.5));
   const icy = sm((climate-0.59)/0.42), snow = (1-icy)*sm((-climate + 0.25)/0.85);
   return {x,y,z:-s,slope:a,heading:-Math.atan(a),curve:b/(1+a*a)**1.5,
-    grade:(elevation(s+0.5)-elevation(s-0.5))/Math.hypot(1,a),
+    grade:(grade94*Math.cos(r)+grade33*Math.cos(t))/Math.hypot(1,a),
     width:7.6+0.68*Math.sin(s/52)+0.44*Math.cos(s/119),
     grip:0.79-0.51*icy-0.34*snow, ice:icy, snow, surface:icy>0.42?'ice':snow>0.55?'snow':'asphalt'};
 }
