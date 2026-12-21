@@ -171,3 +171,8 @@ kbd{font:650 10px system-ui;display:inline-block;padding:1px 4px;margin-right:2p
 .route-choice select{width:auto;min-width:108px;padding:2px 3px;border:0;border-radius:4px;background:transparent;color:inherit;font:inherit;letter-spacing:.02em;cursor:pointer}
 .route-choice select:focus-visible{outline:2px solid #ffc8a4;outline-offset:2px}
 .route-choice select option{background:#1b2b3b;color:#f1f5f7}
+
+#garage-body-row[hidden],#garage-body-credit[hidden]{display:none}
+#garage-body-credit a{color:#d9e7f2;text-decoration:underline;text-underline-offset:2px}
+@media(min-width:541px){#garage-body-row select{max-width:139px}}
+@media(max-width:540px){#garage-body-row{grid-column:span 6}#garage-body-row select{flex:1}}

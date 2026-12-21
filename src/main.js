@@ -24,6 +24,7 @@ const getSetting=(k,fb)=>{try{return store()?.getItem('north-drive.'+k)??fb;}cat
 const saveSetting=(k,v)=>{try{store()?.setItem('north-drive.'+k,v);}catch{ /* storage may be disabled */ }};
 let prefs=readPreferences(store());
 let garage=readGarage(store());
+let toyotaBody=getSetting('jzx100Body','studio')==='guest'?'guest':'studio';
 let car=createCar(garage.vehicle),state='menu',returnState='menu',settingsTrigger=null;
 let camera=getSetting('camera','chase')==='cockpit'?'cockpit':'chase',muted=getSetting('muted','0')==='1';
 let view, frameId, last=performance.now(), elapsed=0, accumulator=0, uiLast=-1, audioLast=0, lost=false;
@@ -33,7 +34,7 @@ const keys={KeyW:'throttle',ArrowUp:'throttle',KeyS:'brake',ArrowDown:'brake',Ke
 const STEP=1/120,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const turnLimit=1.99;
 const garageIds=['garage-panel','garage-orbit','garage-back','garage-zoom-in','garage-zoom-out','garage-vehicles',
- 'garage-color','garage-color-swatch','garage-wheel-style','garage-lights','garage-engine','garage-start','garage-note',
+ 'garage-body-row','garage-body-style','garage-body-credit','garage-body-status','garage-color','garage-color-swatch','garage-wheel-style','garage-lights','garage-engine','garage-start','garage-note',
  'garage-model-index','garage-model-name','garage-model-variant','garage-model-drive','garage-model-power','garage-model-weight','menu-garage','menu-car-label','menu-car-drive'];
 const g=Object.fromEntries(garageIds.map(id=>[id,by(id)]));
 const orbit=g['garage-orbit'],driveLabel={RWD:'Задний',FWD:'Передний',AWD:'Полный'};
@@ -62,19 +63,29 @@ function syncGarage(){
  g['garage-panel'].dataset.vehicle=info.id;g['garage-panel'].dataset.paint=paintId;
  g['garage-panel'].dataset.wheelStyle=wheelStyle;
  g['garage-panel'].dataset.lights=String(lights);g['garage-panel'].dataset.engine=String(engine);
- g['menu-car-label'].textContent=info.name;
+ const guest=info.id==='jzx100'&&toyotaBody==='guest';
+ const shownName=guest?'Toyota Mark II JZX100':info.name;
+ g['menu-car-label'].textContent=shownName;
  g['menu-car-drive'].textContent=driveLabel[info.drive]+' привод';
  g['garage-model-index'].textContent=order(ord)+' / '+order(VEHICLES.length);
- g['garage-model-name'].textContent=info.name;g['garage-model-variant'].textContent=info.variant;
+ g['garage-model-name'].textContent=shownName;g['garage-model-variant'].textContent=(guest?'Профиль Tourer V · ':'')+info.variant;
  g['garage-model-drive'].textContent=driveLabel[info.drive];
  g['garage-model-power'].textContent=info.powerHp;g['garage-model-weight'].textContent=info.mass;
+ g['garage-body-row'].hidden=info.id!=='jzx100';
+ g['garage-body-style'].value=toyotaBody;
+ g['garage-body-credit'].hidden=info.id!=='jzx100'||toyotaBody!=='guest';
+ if(info.id!=='jzx100'){g['garage-panel'].dataset.body='studio';ui.drive.dataset.body='studio';}
  g['garage-color'].value=paintId;
  g['garage-wheel-style'].value=wheelStyle;
  g['garage-color-swatch'].style.backgroundColor='#'+selected.color.toString(16).padStart(6,'0');
  g['garage-lights'].setAttribute('aria-pressed',String(lights));
  g['garage-engine'].setAttribute('aria-pressed',String(engine));
  for(const b of vehicleButtons)b.setAttribute('aria-pressed',String(b.dataset.vehicle===info.id));
- view?.setVehicle(info.id,selected.color,wheelStyle);audio.setVehicle(info);
+ view?.setVehicle(info.id,selected.color,wheelStyle,toyotaBody,status=>{
+   if(garage.vehicle!=='jzx100')return;
+   g['garage-panel'].dataset.body=status;ui.drive.dataset.body=status;
+   g['garage-body-status'].textContent=status==='loading'?'Загрузка модели…':status==='fallback'?'Модель не загрузилась; показан кузов NORTH DRIVE.':'';
+ });audio.setVehicle(info);
 }
 function syncOrbit(){
  orbit.dataset.yaw=orbitView.yaw.toFixed(3);
@@ -101,6 +112,10 @@ for(const b of vehicleButtons)b.addEventListener('click',()=>{
  if(state!=='garage'||b.dataset.vehicle===garage.vehicle)return;
  garage={...garage,vehicle:b.dataset.vehicle};previewCar=createCar(garage.vehicle);
  syncGarage();garageSave();
+});
+g['garage-body-style'].addEventListener('change',()=>{
+ if(state!=='garage'||garage.vehicle!=='jzx100')return;
+ toyotaBody=g['garage-body-style'].value==='guest'?'guest':'studio';saveSetting('jzx100Body',toyotaBody);syncGarage();
 });
 g['garage-color'].addEventListener('change',()=>{
  const id=g['garage-color'].value;

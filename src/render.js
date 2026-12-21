@@ -1,3 +1,4 @@
+import {selectGuestBody} from './licensed-jzx.js';
 import {makeCockpitCamera} from './cockpit-camera.js';
 import {makeChaseCamera} from './chase-camera.js';
 import * as T from 'three';
@@ -221,7 +222,7 @@ export function createView(canvas,options={}){
  const headRest=new WeakMap(),tailRest=new WeakMap();
  let rigID='e34',rigWheelStyle='factory',garageView=null;
  scene.add(car,cockpit);
- function setVehicle(id,hex,wheelStyle='factory'){
+ function setVehicle(id,hex,wheelStyle='factory',bodyChoice='studio',bodyStatus=()=>{}){
    let model=modelCache.get(id);
    if(!model){model=makeGarageModel(id);modelCache.set(id,model);}
    if(rig!==model){
@@ -232,6 +233,7 @@ export function createView(canvas,options={}){
    }
    rig.paint.color.setHex(hex);cabinRig.paint.color.copy(rig.paint.color);
    for(const wheel of rig.wheels)rigWheelStyle=setWheelStyle(wheel,wheelStyle);
+   if(id==='jzx100')selectGuestBody(rig,bodyChoice==='guest',bodyStatus);
  }
  function carLights(lights,garage){
    for(const mat of rig.lamps){
