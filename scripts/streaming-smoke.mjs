@@ -24,6 +24,7 @@ try {
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', e => { if (e.type() === 'error') errors.push(e.text()); });
+    await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'no-preference'}]);
     await page.setRequestInterception(true);
     page.on('request', r => r.url() === fixture ? r.respond({
       status: 200, contentType: 'text/html',
@@ -32,6 +33,18 @@ try {
     const res = await page.goto(fixture, { waitUntil: 'domcontentloaded' });
     assert.equal(res.status(), 200);
     const data = await page.evaluate(async () => {
+      // Import the same Vite-transformed Three instance as the game, then
+      // observe the real perspective camera used by WebGLRenderer.
+      const source=await (await fetch('./src/render.js')).text();
+      const matched=source.match(/from\s+["']([^"']*\/three\.js(?:\?[^"']*)?)["']/);
+      if(!matched)throw Error('Cannot identify the renderer’s Three.js dev import');
+      const {PerspectiveCamera}=await import(matched[1]);
+      let lastCamera=null;
+      const updateCamera=PerspectiveCamera.prototype.updateMatrixWorld;
+      PerspectiveCamera.prototype.updateMatrixWorld=function(...args){
+        lastCamera=[this.position.x,this.position.y,this.position.z];
+        return updateCamera.apply(this,args);
+      };
       const [{createView}, {createCar}, {CHUNK, sampleRoad}] = await Promise.all([
         import('./src/render.js'), import('./src/physics.js'), import('./src/road.js')
       ]);
@@ -66,9 +79,24 @@ try {
       frame(1000000+79.3,-11,'reverse');
       frame(-12800.1,-15,'reverse-teleport');
       frame(0,0,'return');
-      return {mobile:matchMedia('(pointer:coarse)').matches, readings};
+      let motion=null;
+      if(view.setSettings){
+        const angleDelta=(a,b)=>Math.max(...a.map((v,i)=>Math.abs(v-b[i])));
+        const menuAt=t=>{view.frame(car,'chase',t,.08,true);if(!lastCamera)throw Error('Missing GPU view matrix');return lastCamera;};
+        view.setSettings({quality:'low',reducedMotion:false});
+        const motionOpen=menuAt(1), motionLater=menuAt(4);
+        view.setSettings({quality:'low',reducedMotion:true});
+        view.frame(car,'chase',1,.08,false);
+        const quietOpen=menuAt(1), quietLater=menuAt(4);
+        motion={normal:angleDelta(motionOpen,motionLater),reduced:angleDelta(quietOpen,quietLater)};
+      }
+      return {mobile:matchMedia('(pointer:coarse)').matches, readings,motion};
     });
     assert.equal(data.mobile, mobile);
+    if(data.motion){
+      assert.ok(data.motion.normal>0.01,'normal menu camera visibly orbits: '+JSON.stringify(data.motion));
+      assert.ok(data.motion.reduced<0.00001,'reduced-motion toggle holds the menu camera steady: '+JSON.stringify(data.motion));
+    }
     const readings = data.readings;
     for (const sample of readings) {
       assert.equal(sample.originIndex, Math.floor(sample.distance / 80));
@@ -83,7 +111,7 @@ try {
     const greatest = key => Math.max(...readings.map(r => r[key]));
     assert.ok(readings.at(-1).geometries <= readings[0].geometries + 20, 'memory should return near its initial total after returning');
     assert.deepEqual(errors.filter(s => !s.includes('404')), []);
-    console.log(JSON.stringify({profile:mobile?'mobile':'desktop', frames:readings.length, maxChunks:Math.max(...readings.map(r=>r.chunks.length)), maxGeometries:greatest('geometries'), maxTriangles:greatest('triangles'), sampleSeams:readings.filter(x=>x.label).map(({label,originIndex,sampleColours})=>({label,originIndex,sampleColours}))}));
+    console.log(JSON.stringify({profile:mobile?'mobile':'desktop', frames:readings.length, motion:data.motion, maxChunks:Math.max(...readings.map(r=>r.chunks.length)), maxGeometries:greatest('geometries'), maxTriangles:greatest('triangles'), sampleSeams:readings.filter(x=>x.label).map(({label,originIndex,sampleColours})=>({label,originIndex,sampleColours}))}));
     await page.close();
   }
 } finally {

@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {CHUNK,sampleRoad,worldPoint,terrainElevation,seeded} from './road.js';
 import {vegetation,winterBiome} from './vegetation.js';
+import {qualityProfile} from './preferences.js';
 import {chunkOrigin,planChunkWindow} from './road-stream.js';
 
 const PI=Math.PI, TAU=2*PI, clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
@@ -357,18 +358,20 @@ function makeCockpit(){
  return {cockpit,wheelRotor,instruments};
 }
 
-export function createView(canvas){
+export function createView(canvas,options={}){
  const mobile=matchMedia('(pointer:coarse)').matches;
- const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const osReduced=matchMedia('(prefers-reduced-motion: reduce)');
+ let reduced=osReduced.matches||Boolean(options.reducedMotion);
+ let graphic=options.quality,profile=qualityProfile(graphic,mobile);
  const gl=new T.WebGLRenderer({canvas,antialias:!mobile,powerPreference:'high-performance'});
  gl.outputColorSpace=T.SRGBColorSpace;gl.toneMapping=T.ACESFilmicToneMapping;gl.toneMappingExposure=1.03;
- gl.shadowMap.enabled=!mobile;gl.shadowMap.type=T.PCFShadowMap;
+ gl.shadowMap.enabled=profile.shadows;gl.shadowMap.type=T.PCFShadowMap;
  const scene=new T.Scene();scene.fog=new T.FogExp2(0xa6b8bf,mobile?.0112:.0094);
  const sky=assetSky(scene),cam=new T.PerspectiveCamera(59,1,.045,220);
  const hemi=new T.HemisphereLight(0xcfe3f7,0x7d8c96,1.58);scene.add(hemi);
  const sun=new T.DirectionalLight(0xffd0a6,2.9);scene.add(sun,sun.target);
  const bounce=new T.DirectionalLight(0xc3deef,.33);bounce.position.set(12,5,7);scene.add(bounce);
- sun.castShadow=!mobile;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-24;sun.shadow.camera.right=24;
+ sun.castShadow=profile.shadows;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-24;sun.shadow.camera.right=24;
  sun.shadow.camera.top=30;sun.shadow.camera.bottom=-24;sun.shadow.camera.far=115;sun.shadow.bias=-.0002;sun.shadow.normalBias=.08;
  if(!asphalt.map){asphalt.map=asphaltTexture();asphalt.needsUpdate=true;}
  if(!ground.bumpMap){ground.bumpMap=snowRelief();ground.bumpScale=.058;ground.needsUpdate=true;}
@@ -379,6 +382,7 @@ export function createView(canvas){
  for(let i=0;i<count;i++)vals.push([data()*2-1,data(),data()*2-1,.40+data()*.81]);
  const snowGeo=new T.BufferGeometry(),snowAttr=new T.BufferAttribute(flakes,3);
  snowGeo.setAttribute('position',snowAttr);snowAttr.setUsage(T.DynamicDrawUsage);
+ snowGeo.setDrawRange(0,Math.floor(count*profile.snow));
  const snowMesh=new T.Points(snowGeo,new T.PointsMaterial({color:0xe7f2f7,size:.072,opacity:.53,map:sprite,transparent:true,depthWrite:false}));
  snowMesh.frustumCulled=false;scene.add(snowMesh);
  const dustCount=mobile?42:66,dust=new Float32Array(dustCount*3),dustAttr=new T.BufferAttribute(dust,3),dustGeo=new T.BufferGeometry(),dustP=[];
@@ -392,8 +396,16 @@ export function createView(canvas){
  const rover=vec(),desired=vec(),aim=vec(),smoothLook=vec(),heading=vec(),right=vec();
  function resize(){
    vw=Math.max(1,canvas.clientWidth);vh=Math.max(1,canvas.clientHeight);
-   gl.setPixelRatio(Math.min(window.devicePixelRatio || 1,mobile?1.36:1.75)*quality);
+   gl.setPixelRatio(Math.min(window.devicePixelRatio || 1,profile.pixelCap)*profile.scale*quality);
    gl.setSize(vw,vh,false);cam.aspect=vw/vh;cam.updateProjectionMatrix();
+ }
+ function setSettings(next){
+   reduced=osReduced.matches||Boolean(next.reducedMotion);
+   if(next.quality===graphic)return;
+   graphic=next.quality;profile=qualityProfile(graphic,mobile);
+   quality=1;frames=0;total=0;
+   gl.shadowMap.enabled=profile.shadows;sun.castShadow=profile.shadows;
+   snowGeo.setDrawRange(0,Math.floor(count*profile.snow));resize();
  }
  resize();window.addEventListener('resize',resize);
  function frame(state,view,elapsed,dt,menu=false){
@@ -463,7 +475,7 @@ export function createView(canvas){
      sun.position.set(rover.x-45,rover.y+18,rover.z-44);
      sun.target.position.copy(rover).addScaledVector(heading,5);
    }
-   for(let i=0;i<count;i++){
+   for(let i=0;i<snowGeo.drawRange.count;i++){
      const [a,b,c,pace]=vals[i],n=i*3;
      flakes[n]=x+a*16+Math.sin(elapsed*.42+c*10)*1.1;
      flakes[n+1]=y+((b+1-(elapsed*pace*.19)%1)%1)*11;
@@ -471,7 +483,7 @@ export function createView(canvas){
    }
    snowAttr.needsUpdate=true;
    const pocket=winterBiome(state.s,1).gully;
-   scene.fog.density=(mobile?.0104:.0088)+pocket*.0026;
+   scene.fog.density=(mobile?.0104:.0088)+pocket*.0026+profile.fog;
    sun.intensity=2.58+.35*(1-pocket);
    const intensity=clamp(state.speed/140+(state.slip+state.spin)*.24,0,.45)*(h.snow>.4||state.surface==='snow'?1:.35);
    dustMat.opacity=menu?0:intensity;
@@ -487,7 +499,7 @@ export function createView(canvas){
      dustAttr.needsUpdate=true;
    }
    if(dt>0&&dt<.2){frames++;total+=dt;}
-   if(frames>=105){if(total/frames>.025&&quality>.59){quality=Math.max(.56,quality*.81);resize();}frames=0;total=0;}
+   if(frames>=105){if(profile.adaptive&&total/frames>.025&&quality>.59){quality=Math.max(.56,quality*.81);resize();}frames=0;total=0;}
    gl.render(scene,cam);
  }
  function getDiagnostics(){
@@ -496,5 +508,5 @@ export function createView(canvas){
      geometries:gl.info.memory.geometries, drawCalls:gl.info.render.calls,
      triangles:gl.info.render.triangles};
  }
- return {frame,getDiagnostics};
+ return {frame,getDiagnostics,setSettings};
 }

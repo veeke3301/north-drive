@@ -6,6 +6,8 @@
   <meta name="theme-color" content="#141c25" />
   <meta name="description" content="NORTH DRIVE: зимняя поездка по российской глубинке." />
   <link rel="icon" href="./favicon.svg" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./pwa/icon-192.png" />
   <title>NORTH DRIVE · Дороги России</title>
  </head>
  <body>
@@ -30,6 +32,14 @@
     <div class="steer">
      <button class="glass pedal" data-input="left" type="button" aria-label="Поворот налево">‹</button>
      <button class="glass pedal" data-input="right" type="button" aria-label="Поворот направо">›</button>
+     <div id="touch-wheel" class="glass wheel" role="img" aria-label="Сенсорный руль. Поворачивайте обод или двигайте палец вправо и влево от центра." hidden>
+      <svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+       <circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="2.2"/>
+       <path d="M32 6v5m-24 16 24 6 24-6M32 32v23" stroke="currentColor" stroke-width="2.7" fill="none" stroke-linecap="round"/>
+       <circle cx="32" cy="33" r="8" fill="#192636" stroke="currentColor" stroke-width="1.6"/>
+       <circle cx="32" cy="33" r="2" fill="#f1b08a"/>
+      </svg>
+     </div>
     </div>
     <div class="pedals">
      <button class="glass pedal hand" data-input="handbrake" type="button" aria-label="Ручник">РУЧН.</button>
@@ -37,25 +47,65 @@
      <button class="glass pedal gas" data-input="throttle" type="button" aria-label="Газ">ГАЗ</button>
     </div>
    </div>
-   <div id="menu" class="overlay">
-    <section class="pane" aria-labelledby="headline">
-     <p class="overline"><i></i> СЕВЕРНЫЙ ЛЕС <span>01</span> / ЗИМНИЙ МАРШРУТ</p>
+   <div id="menu" class="overlay home-overlay">
+    <section class="pane home-pane" aria-labelledby="headline">
+     <header class="home-kicker"><span class="route-pill"><i></i> СЕВЕРНЫЙ ЛЕС</span><span class="route-id">МАРШРУТ 01</span></header>
      <h1 id="headline">NORTH<br />DRIVE</h1>
      <p class="tagline">Дороги России</p>
      <p class="lead">Белая обочина. Лёд в поворотах. Только дорога и звук рядной шестёрки.</p>
-     <button id="start" type="button">НАЧАТЬ ПОЕЗДКУ <span aria-hidden="true"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" focusable="false"><path d="M3.5 12.5 12 4M5.5 4H12v6.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
-     <dl class="spec"><div><dt>АВТОМОБИЛЬ</dt><dd>E34 · ЗАДНИЙ ПРИВОД</dd></div><div><dt>СБОРКА</dt><dd>ЭТАП 02 · РАННЯЯ ВЕРСИЯ</dd></div></dl>
+     <div class="home-actions">
+      <button id="start" type="button">НАЧАТЬ ПОЕЗДКУ <span aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" focusable="false"><path d="M3.5 12.5 12 4M5.5 4H12v6.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
+      <button id="menu-settings" type="button" class="glass menu-option"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false"><path stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M3 5h14M3 10h14M3 15h14M7 3v4m6 1v4m-5 1v4"/></svg>Параметры</button>
+      <button id="pwa-install" type="button" class="glass menu-option" hidden>Установить игру</button>
+     </div>
+     <p id="pwa-install-info" class="install-note" role="status" hidden></p>
+     <dl class="spec"><div><dt>АВТОМОБИЛЬ</dt><dd>E34 · ЗАДНИЙ ПРИВОД</dd></div><div><dt>СБОРКА</dt><dd>ЭТАП 03 · РАННЯЯ ВЕРСИЯ</dd></div></dl>
     </section>
+    <div class="scene-card" aria-hidden="true"><span>01</span><div><small>ЗИМНИЙ МАРШРУТ</small><strong>Северный лес</strong></div></div>
    </div>
-   <div id="pause-menu" class="overlay" hidden>
+   <div id="pause-menu" class="overlay pause-overlay" hidden>
     <section class="pane pause-pane" aria-labelledby="pause-heading">
      <p class="overline"><i></i> СЕВЕРНЫЙ ЛЕС</p><h2 id="pause-heading">Пауза</h2>
      <button id="resume" class="action" type="button">ПРОДОЛЖИТЬ</button>
+     <button id="pause-settings" class="action secondary" type="button">ПАРАМЕТРЫ</button>
      <button id="reset-position" class="action secondary" type="button">ВЕРНУТЬСЯ НА ДОРОГУ</button>
      <button id="restart" class="action secondary" type="button">НАЧАТЬ ЗАНОВО</button>
      <button id="exit" class="action secondary" type="button">В ГЛАВНОЕ МЕНЮ</button>
     </section>
    </div>
+   <dialog id="settings-dialog" class="settings-card" aria-labelledby="settings-heading">
+    <div class="settings-inner">
+     <header class="settings-header">
+      <div><p class="overline"><i></i> NORTH DRIVE</p><h2 id="settings-heading">Параметры</h2></div>
+      <button id="settings-close" class="glass" type="button">Готово <span aria-hidden="true">×</span></button>
+     </header>
+     <div class="settings-tabs" role="tablist" aria-label="Категории параметров">
+      <button id="tab-graphics" type="button" role="tab" aria-selected="true" aria-controls="panel-graphics">Графика</button>
+      <button id="tab-audio" type="button" role="tab" aria-selected="false" aria-controls="panel-audio" tabindex="-1">Звук</button>
+      <button id="tab-controls" type="button" role="tab" aria-selected="false" aria-controls="panel-controls" tabindex="-1">Управление</button>
+     </div>
+     <div class="settings-scroll">
+      <section id="panel-graphics" role="tabpanel" aria-labelledby="tab-graphics" tabindex="0">
+       <label class="setting-row" for="setting-quality"><span><strong>Качество графики</strong><small>Чёткость картинки, тени и количество снежинок.</small></span><select id="setting-quality" data-pref="quality">
+        <option value="auto">Авто</option><option value="low">Экономия</option><option value="balanced">Баланс</option><option value="high">Высокое</option>
+       </select></label>
+       <label class="setting-row toggle-row" for="setting-reduced-motion"><span><strong>Меньше движения</strong><small>Убирает раскачивание салона и движение камеры в меню.</small></span><input id="setting-reduced-motion" type="checkbox" data-pref="reducedMotion" /></label>
+      </section>
+      <section id="panel-audio" role="tabpanel" aria-labelledby="tab-audio" tabindex="0" hidden>
+       <label class="setting-row range-row" for="setting-volume"><span><strong>Общая громкость</strong><small>Уровень звука в игре.</small></span><span class="range-control"><input id="setting-volume" type="range" min="0" max="100" step="5" data-pref="volume" /><output id="out-volume" aria-hidden="true">100%</output></span></label>
+       <label class="setting-row range-row" for="setting-engine"><span><strong>Двигатель</strong><small>Мотор и выхлоп.</small></span><span class="range-control"><input id="setting-engine" type="range" min="0" max="100" step="5" data-pref="engine" /><output id="out-engine" aria-hidden="true">100%</output></span></label>
+       <label class="setting-row range-row" for="setting-environment"><span><strong>Дорога и ветер</strong><small>Шины, встречный воздух и звук заноса.</small></span><span class="range-control"><input id="setting-environment" type="range" min="0" max="100" step="5" data-pref="environment" /><output id="out-environment" aria-hidden="true">100%</output></span></label>
+      </section>
+      <section id="panel-controls" role="tabpanel" aria-labelledby="tab-controls" tabindex="0" hidden>
+       <label class="setting-row range-row" for="setting-steering"><span><strong>Чувствительность</strong><small>Насколько сильно машина реагирует на поворот.</small></span><span class="range-control"><input id="setting-steering" type="range" min="55" max="135" step="5" data-pref="steering" /><output id="out-steering" aria-hidden="true">100%</output></span></label>
+       <label class="setting-row" for="setting-touch-mode"><span><strong>Поворот на телефоне</strong><small>Выберите кнопки или круглый руль.</small></span><select id="setting-touch-mode" data-pref="touchMode"><option value="buttons">Кнопки</option><option value="wheel">Руль</option></select></label>
+       <label class="setting-row toggle-row" for="setting-swap-sides"><span><strong>Педали слева</strong><small>Меняет местами кнопки педалей и руль.</small></span><input id="setting-swap-sides" type="checkbox" data-pref="swapSides" /></label>
+       <label id="setting-haptics-row" class="setting-row toggle-row" for="setting-haptics" hidden><span><strong>Вибрация</strong><small>Короткий отклик при касании.</small></span><input id="setting-haptics" type="checkbox" data-pref="haptics" /></label>
+      </section>
+     </div>
+     <footer class="settings-footer"><p id="settings-save-status" role="status">Изменения сохраняются на этом устройстве.</p><button id="settings-reset" class="glass" type="button">По умолчанию</button></footer>
+    </div>
+   </dialog>
    <div id="unsupported" class="overlay" hidden><section class="pane"><h2>3D недоступно</h2><p>Для запуска нужен браузер с WebGL&nbsp;2 и включённым аппаратным ускорением.</p><button id="retry" class="action" type="button">ПОВТОРИТЬ</button></section></div>
    <footer id="hints"><span><kbd>W</kbd> газ</span><span><kbd>A</kbd><kbd>D</kbd> руль</span><span><kbd>S</kbd> тормоз / назад</span><span><kbd>Пробел</kbd> ручник</span><span><kbd>C</kbd> камера</span><span><kbd>R</kbd> на дорогу</span></footer>
    <noscript>Для запуска NORTH DRIVE включите JavaScript.</noscript>

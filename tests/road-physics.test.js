@@ -71,3 +71,11 @@ test('reset preserves trip meters but puts the car back on the road; fresh game 
   assert.equal(car.s, s);
   assert.equal(createCar().distance, 0);
 });
+
+test('steering sensitivity changes the actual yaw response, not just the input display', () => {
+  const started = drive(createCar(), { throttle: 1 }, 3);
+  const low = drive({ ...started }, { steer: 0.55, steeringSensitivity: 0.55 }, 0.38);
+  const high = drive({ ...started }, { steer: 0.55, steeringSensitivity: 1.35 }, 0.38);
+  assert.ok(Math.abs(high.yaw) > 1.3 * Math.abs(low.yaw));
+  assert.equal(low.steer, high.steer, 'input remains identical while physics steering changes');
+});

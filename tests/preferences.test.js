@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  PREFERENCE_KEY, DEFAULT_PREFERENCES, normalizePreferences, readPreferences,
+  writePreferences, qualityProfile
+} from '../src/preferences.js';
+
+const storage = () => {
+  const values = new Map();
+  return { getItem(key) { return values.get(key) ?? null; }, setItem(key, value) { values.set(key, value); } };
+};
+
+test('preferences round-trip without leaking unknown properties or mutating defaults', () => {
+  const store = storage();
+  const values = {...DEFAULT_PREFERENCES, quality:'low', volume:35, engine:65, environment:25,
+    steering:120, touchMode:'wheel', swapSides:true, reducedMotion:true, haptics:true};
+  assert.ok(writePreferences(store,{...values,spoof:'missing'}));
+  assert.deepEqual(readPreferences(store),values);
+  assert.deepEqual(JSON.parse(store.getItem(PREFERENCE_KEY)),values);
+  assert.equal(DEFAULT_PREFERENCES.touchMode,'buttons');
+});
+
+test('unavailable storage and malformed or out-of-range settings recover safe values', () => {
+  const store = storage();
+  store.setItem(PREFERENCE_KEY,'invalid json');
+  assert.deepEqual(readPreferences(store),DEFAULT_PREFERENCES);
+  const denied = {getItem(){throw Error('disabled');}, setItem(){throw Error('disabled');}};
+  assert.deepEqual(readPreferences(denied),DEFAULT_PREFERENCES);
+  assert.equal(writePreferences(denied,DEFAULT_PREFERENCES),false);
+  assert.equal(writePreferences(null,DEFAULT_PREFERENCES),false);
+  const raw = JSON.parse('{"quality":"fake","touchMode":0,"volume":200,"engine":-1,"environment":null,"steering":-60,"haptics":"true","__proto__":{"bad":1}}');
+  assert.deepEqual(normalizePreferences(raw),{...DEFAULT_PREFERENCES,volume:100,engine:0,steering:55});
+});
+
+test('graphic profiles are ordered and automatic resolution starts lighter on phone', () => {
+  const [low,balanced,high] = ['low','balanced','high'].map(k=>qualityProfile(k,false));
+  assert.ok(low.scale < balanced.scale && balanced.scale < high.scale);
+  assert.ok(low.snow < balanced.snow && balanced.snow < high.snow);
+  assert.equal(high.shadows,true);
+  assert.equal(low.shadows,false);
+  assert.deepEqual(qualityProfile('auto',true),{...balanced,adaptive:true});
+  assert.deepEqual(qualityProfile('auto',false),{...high,adaptive:true});
+  low.scale = 999;
+  assert.ok(qualityProfile('low',false).scale < 1);
+});
