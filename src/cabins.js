@@ -86,15 +86,22 @@ function grain(color,strength){
  const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;shells.set(key,tex);return tex;
 }
 
+const dashStations=[-.99,-.75,-.53,-.28,0,.28,.53,.75,.99];
+function dashLeadingEdge(cfg,x){
+ const {width:w,dashY:y,dashZ:z,driverX:d}=cfg;
+ const hump=.078*Math.exp(-((x*w-d)**2)/.088),shoulder=Math.abs(x)**1.92*.077;
+ return [x*w,y+.111+hump-.035*shoulder,z-.35+shoulder];
+}
+
 function moldedDash(cfg,mats){
  const {width:w,dashY:y,dashZ:z,driverX:d,console:t}=cfg,group=new T.Group();
  const a=cfg.dashAngle;
  const sideCurve=q=>Math.abs(q)**1.92*.077;
- const top=[-.99,-.75,-.53,-.28,0,.28,.53,.75,.99], pos=[],idx=[];
+ const top=dashStations,pos=[],idx=[];
  for(const x of top){
    const hump=.078*Math.exp(-((x*w-d)**2)/.088);
    const shoulder=sideCurve(x),stack=t==='vertical'?.072*Math.exp(-(x*x)/.15):0;
-   pos.push([x*w,y+.111+hump-.035*shoulder,z-.35+shoulder],
+   pos.push(dashLeadingEdge(cfg,x),
      [x*w,y+.109+hump+stack,z-.20+a*x],
      [x*w,y+.035+hump*.72+stack*.6,z+.049+shoulder+a*x],
      [x*w,y-.073+hump*.23,z+.091+shoulder+a*x],
@@ -116,37 +123,71 @@ function moldedDash(cfg,mats){
  }
  return group;
 }
-function bonnet(cfg,mat){
+function skinGrid(rows,mat){
+ const n=rows[0].length,pos=rows.flat(),idx=[];
+ for(let i=1;i<rows.length;i++)for(let j=0;j<n-1;j++){
+   const a=(i-1)*n+j,k=i*n+j;
+   idx.push(a,k,k+1,a,k+1,a+1);
+ }
+ return flat(pos,idx,mat);
+}
+function hoodRows(cfg){
  const d=cfg.hoodFront,e=cfg.hoodBack,w=cfg.hoodWidth,y=cfg.hoodLow;
- const rows=[
-   [[-w*.84,y-.045,d],[0,y+.024,d-.005],[w*.84,y-.045,d]],
-   [[-w*.97,y+.034,d+.51],[0,y+.081,d+.44],[w*.97,y+.034,d+.51]],
-   [[-w,e-.073,-1.13],[0,e-.018,-1.11],[w,e-.073,-1.13]],
-   [[-w*.97,e-.084,-.91],[0,e,-.87],[w*.97,e-.084,-.91]],
+ return [
+   dashStations.map(x=>[x*w*.85,y+.024-.069*Math.abs(x)**2,d-.005*(1-Math.abs(x))]),
+   dashStations.map(x=>[x*w*.98,y+.081-.047*Math.abs(x)**2,d+.44+.07*Math.abs(x)**2]),
+   dashStations.map(x=>[x*w,e-.035-.055*Math.abs(x)**2,-1.288-.012*Math.abs(x)]),
  ];
- const pos=rows.flat(),idx=[];
- for(let i=1;i<rows.length;i++)for(let j=0;j<2;j++){const a=(i-1)*3+j,d=i*3+j;idx.push(a,d,d+1,a,d+1,a+1);}
- mat.side=T.DoubleSide;return flat(pos,idx,mat);
+}
+function bonnet(cfg,mats){
+ const rows=hoodRows(cfg),edge=dashStations.map(x=>dashLeadingEdge(cfg,x));
+ const hood=skinGrid(rows,mats.paint);
+ const cowl=skinGrid([rows.at(-1),edge],mats.liner);
+ // A closed nose and solid inner wings eliminate shots through the old
+ // single hood plane at the corners, without adding opaque window meshes.
+ const front=rows[0],parts=[hood,cowl,skinGrid([front,front.map(([x,,z])=>[x*.99,.47,z+.025])],mats.paint)];
+ for(const i of [0,dashStations.length-1]){
+   const top=[...rows.map(r=>r[i]),edge[i]];
+   parts.push(skinGrid([top,top.map(([x,,z])=>[x*.99,.458,z])],mats.liner));
+ }
+ mats.paint.side=T.DoubleSide;
+ const g=new T.Group();g.add(...parts);return g;
 }
 function doorsAndRoof(cfg,mats){
  const {width:w,dashY:y,dashZ:z,roofY}=cfg,g=new T.Group();
- for(const s of [-1,1]){
-   const a=[s*(w*.95),y+.070,z-.12], b=[s*(w*.758),roofY+.016,-.19];
-   g.add(rod(a,b,.044,.066,mats.pillar));
-   g.add(block(.107,.383,1.30,s*(w+ .009),y-.154,-.056,mats.lower),
-     block(.077,.071,1.31,s*(w-.027),y+.052,-.057,mats.leather),
-     block(.044,.045,.71,s*(w-.043),y-.035,-.054,mats.trim),
-     block(.065,.085,.261,s*(w-.077),y-.154,.108,mats.leather),
-     block(.039,.042,.147,s*(w-.099),y-.077,-.200,mats.metal));
-   // Rounded seat head/body outside the driver's line of sight.
-   const seat=block(.38,.541,.127,s*.38,.841,.780,mats.leather);
-   seat.rotation.x=-.19;g.add(seat);
- }
- g.add(rod([-w*.77,roofY,-.198],[w*.77,roofY,-.198],.023,.053,mats.pillar));
  const liner=[[-w*.78,roofY+.004,-.196], [w*.78,roofY+.004,-.196],
    [-w*.83,roofY+.044,.55], [w*.83,roofY+.044,.55],
    [-w*.70,roofY+.024,1.31], [w*.70,roofY+.024,1.31]];
- g.add(flat(liner,[0,1,3,0,3,2,2,3,5,2,5,4],mats.liner));
+ const frontDoorZ=-.748,backDoorZ=.659,rearShelfZ=1.27,floorY=.452,beltY=y+.060;
+ for(const s of [-1,1]){
+   const edge=dashLeadingEdge(cfg,s*.99);
+   const a=[s*(w*.95),y+.070,z-.12], b=liner[s>0?1:0];
+   g.add(rod(a,b,.055,.076,mats.pillar));
+   const fixedInnerX=s*w*.955,doorInnerX=s*(w-.038),doorOuterX=s*(w+.056);
+   // Continuous front door jamb, dashboard end cap and door cap. All
+   // faces stay below the side-glass belt except for the narrow A pillar.
+   const dashEnd=[edge,[a[0],a[1]+.025,a[2]],[doorInnerX,beltY,frontDoorZ]];
+   const footwell=dashEnd.map(([x,,z])=>[x,floorY,z]);
+   g.add(skinGrid([dashEnd,footwell],mats.liner),
+     skinGrid([dashEnd,[[edge[0],edge[1],edge[2]],[a[0]+s*.049,a[1]+.025,a[2]],[doorOuterX,beltY,frontDoorZ]]],mats.liner),
+     skinGrid([[[doorInnerX,beltY,frontDoorZ],[doorInnerX,beltY,backDoorZ]],[[doorOuterX,beltY+.025,frontDoorZ],[doorOuterX,beltY+.025,backDoorZ]]],mats.liner),
+     skinGrid([[[fixedInnerX,floorY,frontDoorZ],[fixedInnerX,floorY,backDoorZ]],[[doorInnerX,beltY,frontDoorZ],[doorInnerX,beltY,backDoorZ]]],mats.liner),
+     skinGrid([[[doorInnerX,beltY,backDoorZ],[doorInnerX*.90,beltY+.016,rearShelfZ]],[[fixedInnerX,floorY,backDoorZ],[fixedInnerX*.90,floorY,rearShelfZ]]],mats.liner),
+     block(.077,.071,backDoorZ-frontDoorZ,s*(w-.027),y+.052,(frontDoorZ+backDoorZ)*.5,mats.leather),
+     block(.044,.045,.71,s*(w-.043),y-.035,-.054,mats.trim),
+     block(.065,.085,.261,s*(w-.077),y-.154,.108,mats.leather),
+     block(.039,.042,.147,s*(w-.099),y-.077,-.200,mats.metal));
+   // Roof rail anchors the headliner at the A pillar and retains the
+   // opening between belt line and rail for an unobstructed side view.
+   g.add(rod(b,liner[s>0?3:2],.053,.066,mats.pillar),
+     rod(liner[s>0?3:2],liner[s>0?5:4],.053,.066,mats.pillar));
+   const seat=block(.38,.541,.127,s*.38,.841,.780,mats.leather);
+   seat.rotation.x=-.19;g.add(seat);
+ }
+ g.add(rod(liner[0],liner[1],.031,.063,mats.pillar),
+   flat(liner,[0,1,3,0,3,2,2,3,5,2,5,4],mats.liner),
+   skinGrid([[[-w*.94,floorY,rearShelfZ],[w*.94,floorY,rearShelfZ]],[[-w*.94,beltY+.016,rearShelfZ],[w*.94,beltY+.016,rearShelfZ]]],mats.liner),
+   skinGrid([[[-w*.94,beltY+.016,rearShelfZ],[w*.94,beltY+.016,rearShelfZ]],[[-w*.89,beltY+.021,rearShelfZ+.173],[w*.89,beltY+.021,rearShelfZ+.173]]],mats.liner));
  for(const side of [-1,1]){
    const trim=block(.239,.016,.215,side*.468,roofY-.018,-.024,mats.pillar);
    trim.rotation.y=side*.09;g.add(trim);
@@ -414,8 +455,8 @@ export function makeCabin(id){
    paint:material(0x374a5a,.32,.50),accent:tone(p[4],1.22),
  };
  const staticParts=new T.Group();
- staticParts.add(moldedDash(cfg,mats),bonnet(cfg,mats.paint),doorsAndRoof(cfg,mats),consoles(cfg,mats),
-   block(cfg.width*1.83,.061,1.67,0,.465,cfg.dashZ+.66,mats.lower),
+ staticParts.add(moldedDash(cfg,mats),bonnet(cfg,mats),doorsAndRoof(cfg,mats),consoles(cfg,mats),
+   block(cfg.width*2.00,.061,2.38,0,.469,.100,mats.lower),
    block(cfg.width*1.80,.30,.080,0,.628,cfg.dashZ+.04,mats.lower));
  const cabin=bake(staticParts),cluster=gauges(id,cfg,mats),{wheel,rotor,rimRadius}=steeringWheel(cfg,mats);
  const driver=makeDriverHands(cfg,wheel,rimRadius);

@@ -1,12 +1,12 @@
 /*
- Vite WebGL fixture, with optional comparison against a Vite server for 0.5.0.
+ Vite WebGL fixture, with optional comparison against a Vite server for 0.5.1 (or 0.5.0).
  QA_DEPS=/tmp/nd-qa-tools QA_SCREENSHOTS=/tmp node scripts/cockpit-camera-render-smoke.mjs http://127.0.0.1:5173/ [baseline-url]
 */
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
-import {mkdir} from 'node:fs/promises';
+import {mkdir,writeFile} from 'node:fs/promises';
 
 const requireQA=createRequire(resolve(process.env.QA_DEPS??'/tmp/nd-qa-tools','package.json'));
 const use=async name=>(await import(pathToFileURL(requireQA.resolve(name)).href)).default;
@@ -36,7 +36,7 @@ async function check(origin,id,mobile,label){
          const r=await fetch(src),raw=await r.text(),marker='return {frame,getDiagnostics';
          assert.ok(raw.includes(marker),'camera fixture response seam');
          return request.respond({status:r.status,contentType:'text/javascript',body:raw.replace(marker,
-           'return {qaCamera:()=>({world:cam.position.toArray(),eye:cockpit.worldToLocal(cam.position.clone()).toArray(),fov:cam.fov,direction:cam.getWorldDirection(cam.position.clone()).toArray()}),frame,getDiagnostics')});
+           'return {qaCamera:()=>({world:cam.position.toArray(),car:car.position.toArray(),eye:cockpit.worldToLocal(cam.position.clone()).toArray(),fov:cam.fov,direction:cam.getWorldDirection(cam.position.clone()).toArray()}),frame,getDiagnostics')});
        }catch(e){errors.push(String(e));return request.abort();}
      }
      return request.continue();
@@ -61,7 +61,12 @@ async function check(origin,id,mobile,label){
        }
        return sample();
      };
-     const chase=render('chase',5);
+     const chase=render('chase',14);
+     // Bake the identical moving frame into a separate 2D canvas before the
+     // next render; WebGL's default drawing buffer does not survive frames.
+     const photo=document.createElement('canvas');photo.width=canvas.width;photo.height=canvas.height;
+     photo.getContext('2d').drawImage(canvas,0,0);
+     window.chasePhoto=photo.toDataURL();
      const entry=render('cockpit',1);
      const high=render('cockpit',13);
      window.photo=()=>new Promise(done=>requestAnimationFrame(()=>{
@@ -76,6 +81,7 @@ async function check(origin,id,mobile,label){
      return {chase,entry,high,seat:[seat.driverX,seat.eyeY,seat.eyeZ],seatFov:seat.view};
    },{id,mobile});
    if(output){
+     await writeFile(resolve(output,id+'-'+label+'-chase-122kph.png'),Buffer.from((await page.evaluate(()=>window.chasePhoto)).split(',')[1],'base64'));
      await page.evaluate(()=>window.photo());
      await page.screenshot({path:resolve(output,id+'-'+label+'-122kph.png')});
    }
@@ -101,15 +107,17 @@ try{
    assert.ok(high.cam.fov>seatFov);
    assert.ok(!next.chase.hands&&!after.chase.hands,'chase has no driver hands');
    assert.ok(distance(after.chase.cam.eye,seat)>4,'chase stays behind vehicle');
-   const record={id,mobile,kph:122.4,eye:high.cam.eye,fov:high.cam.fov,calmFov:after.calm.cam.fov};
+   const radius=cam=>Math.hypot(cam.world[0]-cam.car[0],cam.world[2]-cam.car[2]);
+   const expected=Math.hypot(6.85,.39);
+   for(const a of [next.chase,after.chase])assert.ok(Math.abs(radius(a.cam)-expected)<1e-6,'chase stays at configured radius at speed');
+   const record={chaseDistance:radius(next.chase.cam),id,mobile,kph:122.4,eye:high.cam.eye,fov:high.cam.fov,calmFov:after.calm.cam.fov};
    if(baseline){
      const old=await check(baseline,id,mobile,'baseline');
      const lag=distance(old.high.cam.eye,seat);
-     assert.ok(lag>.65,'baseline reproduces fast camera lag');
-     assert.ok(distance(next.chase.cam.world,old.chase.cam.world)<1e-6,'before entering cockpit chase trajectory is unchanged');
-     assert.ok(distance(after.chase.cam.world,old.after.chase.cam.world)<1e-6,'after using cockpit chase trajectory is unchanged');
-     assert.ok(distance(next.chase.cam.direction,old.chase.cam.direction)<1e-6);
-     assert.ok(distance(after.chase.cam.direction,old.after.chase.cam.direction)<1e-6);
+     if(lag>.65)record.baselineCockpitWasUnanchored=true; // 0.5.0
+     else assert.ok(lag<.022,'0.5.1 retained the seat-anchored cockpit');
+     record.baselineChaseDistance=radius(old.chase.cam);
+     assert.ok(record.baselineChaseDistance>expected+2,'reproduced trailing world-space camera from baseline');
      record.baselineLagM=lag;
    }
    console.log(JSON.stringify(record));

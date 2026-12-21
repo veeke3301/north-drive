@@ -1,4 +1,5 @@
 import {makeCockpitCamera} from './cockpit-camera.js';
+import {makeChaseCamera} from './chase-camera.js';
 import * as T from 'three';
 import {CHUNK,sampleRoad,worldPoint,terrainElevation,seeded} from './road.js';
 import {vegetation,winterBiome} from './vegetation.js';
@@ -295,7 +296,7 @@ export function createView(canvas,options={}){
  let lastView='',lastTick=0,quality=1,vw=0,vh=0,frames=0,total=0;
  let originIndex=null,originX=0,originZ=0,lastPlan=null;
  const rover=vec(),desired=vec(),aim=vec(),smoothLook=vec(),heading=vec(),right=vec();
- const followCockpit=makeCockpitCamera();
+ const followCockpit=makeCockpitCamera(),followChase=makeChaseCamera();
  function resize(){
    vw=Math.max(1,canvas.clientWidth);vh=Math.max(1,canvas.clientHeight);
    gl.setPixelRatio(Math.min(window.devicePixelRatio || 1,profile.pixelCap)*profile.scale*quality);
@@ -356,15 +357,15 @@ export function createView(canvas,options={}){
      cabinRig.rotor.rotation.z=-state.steer*1.52;
      cabinRig.driver.update(state,cabinRig.rotor.rotation.z,dt);
      if(elapsed-lastTick>.048||lastView!=='cockpitdrive'){cabinRig.updateInstruments(state);lastTick=elapsed;}
-   }else{
-     desired.copy(rover).addScaledVector(heading,-6.85).addScaledVector(right,.39);
-     desired.y+=2.9+Math.min(state.speed*.004,.42);
-     aim.copy(rover).addScaledVector(heading,15.2);aim.y+=1.05+h.grade*7;
    }
    const raw=view+(menu?'menu':'drive');
    if(cockpit.visible){
       const fov=followCockpit(cam,smoothLook,cabinRig.cfg,car,heading,h.grade,state,dt,reduced,lastView!==raw);
       if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix();}
+      lastView=raw;
+   }else if(!menu){
+      const fov=followChase(cam,smoothLook,rover,heading,h.grade,state.speed,dt,reduced,lastView!==raw);
+      if(Math.abs(cam.fov-fov)>.025){cam.fov=fov;cam.updateProjectionMatrix();}
       lastView=raw;
    }else{
       if(lastView!==raw||cam.position.distanceTo(desired)>26){
