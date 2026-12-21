@@ -1,3 +1,4 @@
+import {makeCockpitCamera} from './cockpit-camera.js';
 import * as T from 'three';
 import {CHUNK,sampleRoad,worldPoint,terrainElevation,seeded} from './road.js';
 import {vegetation,winterBiome} from './vegetation.js';
@@ -294,6 +295,7 @@ export function createView(canvas,options={}){
  let lastView='',lastTick=0,quality=1,vw=0,vh=0,frames=0,total=0;
  let originIndex=null,originX=0,originZ=0,lastPlan=null;
  const rover=vec(),desired=vec(),aim=vec(),smoothLook=vec(),heading=vec(),right=vec();
+ const followCockpit=makeCockpitCamera();
  function resize(){
    vw=Math.max(1,canvas.clientWidth);vh=Math.max(1,canvas.clientHeight);
    gl.setPixelRatio(Math.min(window.devicePixelRatio || 1,profile.pixelCap)*profile.scale*quality);
@@ -351,10 +353,6 @@ export function createView(canvas,options={}){
      desired.copy(rover).addScaledVector(heading,-4.8*Math.cos(a)).addScaledVector(right,4.8*Math.sin(a));
      desired.y+=1.80;aim.copy(rover).addScaledVector(right,-1.30).addScaledVector(heading,.45);aim.y+=.86;
    }else if(view==='cockpit'){
-     const local=cabinRig.cfg;
-     desired.copy(rover).addScaledVector(heading,-local.eyeZ).addScaledVector(right,local.driverX);
-     desired.y+=local.eyeY+(reduced?0:Math.sin(state.s*2.7)*clamp(state.speed/1900,0,.021));
-     aim.copy(desired).addScaledVector(heading,23);aim.y+=-1.65+h.grade*11;
      cabinRig.rotor.rotation.z=-state.steer*1.52;
      cabinRig.driver.update(state,cabinRig.rotor.rotation.z,dt);
      if(elapsed-lastTick>.048||lastView!=='cockpitdrive'){cabinRig.updateInstruments(state);lastTick=elapsed;}
@@ -363,14 +361,20 @@ export function createView(canvas,options={}){
      desired.y+=2.9+Math.min(state.speed*.004,.42);
      aim.copy(rover).addScaledVector(heading,15.2);aim.y+=1.05+h.grade*7;
    }
-   const raw=view+(menu?'menu':'drive'), rate=view==='cockpit'&&!menu?17:8;
-   if(lastView!==raw||cam.position.distanceTo(desired)>26){
-      cam.position.copy(desired);smoothLook.copy(aim);lastView=raw;
+   const raw=view+(menu?'menu':'drive');
+   if(cockpit.visible){
+      const fov=followCockpit(cam,smoothLook,cabinRig.cfg,car,heading,h.grade,state,dt,reduced,lastView!==raw);
+      if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix();}
+      lastView=raw;
    }else{
-      const k=1-Math.exp(-Math.max(dt,1/130)*rate);cam.position.lerp(desired,k);smoothLook.lerp(aim,k);
+      if(lastView!==raw||cam.position.distanceTo(desired)>26){
+         cam.position.copy(desired);smoothLook.copy(aim);lastView=raw;
+      }else{
+         const k=1-Math.exp(-Math.max(dt,1/130)*8);cam.position.lerp(desired,k);smoothLook.lerp(aim,k);
+      }
+      const fov=clamp(53+(cam.aspect<1?23:0)+state.speed*.064,52,79);
+      if(Math.abs(cam.fov-fov)>.13){cam.fov=fov;cam.updateProjectionMatrix();}
    }
-   const fov=view==='cockpit'&&!menu?clamp(cabinRig.cfg.view+(cam.aspect<1?14:0)+state.speed*.042,62,84):clamp(53+(cam.aspect<1?23:0)+state.speed*.064,52,79);
-   if(Math.abs(cam.fov-fov)>.13){cam.fov=fov;cam.updateProjectionMatrix();}
    cam.lookAt(smoothLook);
    lighting.update({rover,heading,pocket:season==='winter'?winterBiome(state.s,1).gully:0,profile,camera:cam,originX,originZ});
    for(let i=0;snowMesh.visible&&i<snowGeo.drawRange.count;i++){

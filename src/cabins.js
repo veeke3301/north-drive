@@ -13,7 +13,7 @@ export const CABINS=freeze({
  f90:freeze({side:'left',driverX:-.379,eyeY:1.301,eyeZ:.346,view:65,dashY:.935,dashZ:-.848,width:.902,deck:1.445,roofY:1.504,hoodLow:.790,hoodBack:.959,hoodFront:-2.43,hoodWidth:.874,
   palette:[0x202730,0x36434a,0x53646e,0x9caab1,0x70b0d1],cluster:'digital-widescreen',wheel:'cut-three',trim:'metal',console:'screen',dashAngle:-.16}),
  jzx100:freeze({side:'right',driverX:.350,eyeY:1.315,eyeZ:.313,view:64,dashY:.923,dashZ:-.772,width:.834,deck:1.376,roofY:1.517,hoodLow:.724,hoodBack:.918,hoodFront:-2.30,hoodWidth:.822,
-  palette:[0x333139,0x46454a,0x5c4337,0xa17960,0xe5e2c6],cluster:'ivory-triple',wheel:'sport-three',trim:'wood',console:'cassette',dashAngle:.07}),
+  palette:[0x292b31,0x41444a,0x343338,0x696b71,0xe8c384],cluster:'tourer-analog',wheel:'tourer-four',trim:'smoked',console:'cassette',dashAngle:.07}),
  w212:freeze({side:'left',driverX:-.365,eyeY:1.351,eyeZ:.313,view:63,dashY:.964,dashZ:-.864,width:.891,deck:1.452,roofY:1.564,hoodLow:.761,hoodBack:.964,hoodFront:-2.39,hoodWidth:.851,
   palette:[0x272b30,0x3e454d,0x545e69,0xb0b8b9,0xc97961],cluster:'silver-triple',wheel:'silver-three',trim:'silver',console:'inset',dashAngle:-.04}),
 });
@@ -192,7 +192,7 @@ function consoles(cfg,mats){
    cassette:[.32,.299,.955,'square'],
    inset:[.39,.347,.993,'square'],
  };
- const [ww,hh,top,ventStyle]=layout[k],shift=k==='classic'?d*.085:0;
+ const [ww,hh,top,ventStyle]=layout[k],shift=k==='classic'?d*.085:k==='cassette'?d*.065:0;
  const back=z+.16;
  const stack=block(ww,hh,.093,shift,y-.134,back,mats.trim);stack.rotation.x=-.16;g.add(stack);
  const dashSide=-(Math.sign(d)||-1);
@@ -221,11 +221,31 @@ function consoles(cfg,mats){
        tube({pos:[.104,y-.223,controlZ],scale:[.031,.010,.031]},capGeo,mats.dark));
    }
  }
- if(k==='classic'||k==='cassette'){
+ if(k==='classic'){
    const panelW=ww*.80,cY=y-.139;
    g.add(block(panelW,.079,.023,shift,cY,back+.063,mats.dark));
    const radio=face(staticScreen(k,c),panelW*.64,.049,shift+.006,cY,back+.078);
    g.add(radio,knob(.019,shift-panelW*.423,cY,back+.093,mats.metal),knob(.015,shift+panelW*.429,cY,back+.092,mats.lower));
+ }
+ if(k==='cassette'){
+   // Japanese-market analog stack: twin dashboard outlets, small climate
+   // indicator and a double-DIN radio, not an exposed tablet.
+   const warm=new T.MeshBasicMaterial({color:0xb99155}), turquoise=new T.MeshBasicMaterial({color:0x849f92});
+   const panelZ=back+.076;
+   g.add(block(.269,.114,.021,shift,y-.169,panelZ,mats.dark),
+     block(.187,.025,.013,shift,y-.126,panelZ+.014,mats.lower),
+     block(.108,.010,.008,shift+.006,y-.126,panelZ+.023,turquoise),
+     block(.204,.009,.009,shift,y-.164,panelZ+.018,mats.metal),
+     block(.122,.013,.008,shift+.028,y-.184,panelZ+.018,warm),
+     knob(.017,shift-.101,y-.189,panelZ+.018,mats.metal),
+     knob(.014,shift+.104,y-.189,panelZ+.018,mats.dark));
+   for(let i=0;i<7;i++)g.add(block(.015,.006,.008,shift+(i-3)*.024,y-.211,panelZ+.016,mats.lower));
+   const passenger=-w*.54;
+   g.add(block(.301,.007,.013,passenger,y-.096,back-.032,mats.trim),
+     block(.072,.014,.013,passenger,y-.151,back-.025,mats.dark));
+   const archX=d+.284;
+   g.add(block(.080,.051,.030,archX,y-.088,back,mats.trim));
+   for(let i=-1;i<=1;i++)g.add(block(.017,.026,.008,archX+i*.023,y-.089,back+.023,mats.dark));
  }
  if(k==='vertical')g.add(block(ww*.78,.041,.020,shift,y-.087,back+.063,mats.dark),
    face(staticScreen(k,c),ww*.67,.035,shift,y-.087,back+.077));
@@ -247,16 +267,16 @@ function consoles(cfg,mats){
 }
 function gauges(id,cfg,mats){
  const profile=getVehicle(id),kind=cfg.cluster,d=cfg.driverX;
- const width=kind==='digital-widescreen'?.557:kind==='green-round'?.474:.498;
- const height=kind==='digital-widescreen'?.159:.192;
- const y=cfg.dashY+.187+(kind==='digital-widescreen'?.044:0),z=cfg.dashZ+.196;
+ const width=kind==='digital-widescreen'?.557:kind==='green-round'?.474:kind==='tourer-analog'?.515:.498;
+ const height=kind==='digital-widescreen'?.159:kind==='tourer-analog'?.150:.192;
+ const y=cfg.dashY+.187+(kind==='digital-widescreen'?.044:kind==='tourer-analog'?.023:0),z=cfg.dashZ+.196;
  const cv=document.createElement('canvas');cv.width=560;cv.height=194;
  const ctx=cv.getContext('2d',{alpha:false});
  const tx=new T.CanvasTexture(cv);tx.colorSpace=T.SRGBColorSpace;
  const g=new T.Group();
  const angle=-.045;
  const c=cfg.palette[4];
- const scales=kind==='green-round'?[220,8]:kind==='digital-widescreen'?[320,8]:kind==='silver-triple'?[320,8]:kind==='ivory-triple'?[200,8]:[280,8];
+ const scales=kind==='green-round'?[220,8]:kind==='digital-widescreen'?[320,8]:kind==='silver-triple'?[320,8]:kind==='tourer-analog'?[180,8]:[280,8];
  const bezel=block(width+.044,height+.04,.063,d,y,z-.016,mats.dark);
  bezel.rotation.x=angle;g.add(bezel);
  const hood=block(width+.061,.024,.139,d,y+height*.56,z-.016,mats.leather);
@@ -307,6 +327,18 @@ function gauges(id,cfg,mats){
      txt('СЕВЕРНЫЙ ЛЕС',280,151,'#b3c2ca',12,'center',true);
      txt(Math.round(speed),131,179,'#deeced',16,'center',true);
      txt((rpm/1000).toFixed(1),429,179,'#deeced',16,'center',true);
+   }else if(kind==='tourer-analog'){
+     const gold='#cfaa6e', needle='#ed9b52';
+     ctx.fillStyle='#161514';ctx.fillRect(10,11,540,172);
+     drawDial(157,91,67,180,20,speed,'КМ/Ч',gold,needle);
+     drawDial(382,91,65,8,1,rpm/1000,'×1000',gold,needle,profile.redline/1000);
+     for(const [x,caption] of [[56,'F'],[496,'H']]){
+       arc(x,92,29,-Math.PI*.82,-Math.PI*.18,1.3,'#9b7955');
+       txt(caption,x,78,'#b9935f',10);
+       txt(caption==='F'?'E':'C',x,109,'#b9935f',10);
+     }
+     ctx.fillStyle='#313223';ctx.fillRect(226,136,102,25);
+     txt('D   '+gear,278,154,'#a6b981',16,'center',true);
    }else{
      const highlight=kind==='amber-twin'?'#e7bf9c':kind==='green-round'?'#c2e0cd':kind==='ivory-triple'?'#f0eaca':'#e0e6e8';
      const needle=kind==='green-round'?'#d8fbeb':kind==='silver-triple'?'#f58f78':'#f6a878';
@@ -334,6 +366,7 @@ function steeringWheel(cfg,mats){
  const wheel=new T.Group();wheel.position.set(d,cfg.dashY+.118,cfg.dashZ+.434);wheel.rotation.x=-.18;
  const moving=new T.Group();
  const rimRadius=outer==='four'?.173:outer==='wide-three'?.169:outer==='cut-three'?.171:.168;
+ const tourer=outer==='tourer-four';
  const metal=outer==='silver-three'||outer==='cut-three';
  const angles=52,rim=[];
  for(let i=0;i<angles;i++){
@@ -343,10 +376,10 @@ function steeringWheel(cfg,mats){
  const path=new T.CatmullRomCurve3(rim,true),rGeo=new T.TubeGeometry(path,52,metal?.017:.018,8,true);
  moving.add(new T.Mesh(rGeo,mats.dark));
  const lowerY=outer==='four'?-.03:-.072;
- if(outer==='four'){
+ if(outer==='four'||tourer){
    for(const s of [-1,1]){
-     moving.add(rod([s*.039,.011,-.003],[s*.158,.042,-.010],.033,.026,mats.leather),
-       rod([s*.036,-.039,-.005],[s*.151,-.076,-.010],.047,.027,mats.leather));
+     moving.add(rod([s*.039,.011,-.003],[s*.158,tourer?.033:.042,-.010],tourer?.042:.033,.026,mats.leather),
+       rod([s*.036,-.039,-.005],[s*(tourer?.120:.151),tourer?-.097:-.076,-.010],tourer?.038:.047,.027,mats.leather));
    }
  }else{
    for(const s of [-1,1]){
@@ -362,9 +395,12 @@ function steeringWheel(cfg,mats){
      }
    }else moving.add(rod([0,-.041,-.005],[0,-rimRadius+.011,-.011],metal?.044:.052,.033,metal?mats.metal:mats.leather));
  }
- const center=tube({pos:[0,lowerY*.13,.012],scale:[outer==='four'?.071:.067,.045,outer==='four'?.060:.067],xRot:PI/2},capGeo,mats.leather);
+ const center=tube({pos:[0,lowerY*.13,.012],scale:[tourer?.075:outer==='four'?.071:.067,.045,tourer?.051:outer==='four'?.060:.067],xRot:PI/2},capGeo,mats.leather);
  moving.add(center,block(.075,.019,.016,0,lowerY*.15,.038,mats.lower));
- const detail=block(.029,.006,.014,0,.063,.021,mats.trim);moving.add(detail);
+ const detail=block(.029,.006,.014,0,.063,.021,mats.trim);
+ if(tourer){
+   const horn=new T.Mesh(new T.TorusGeometry(.015,.002,5,20),mats.metal);horn.scale.x=1.36;horn.position.set(0,.001,.057);moving.add(horn);
+ }else moving.add(detail);
  const rotor=bake(moving);wheel.add(rotor);
  return {wheel,rotor,rimRadius};
 }
