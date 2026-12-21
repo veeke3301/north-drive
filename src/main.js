@@ -5,7 +5,7 @@ import {bindDriveInterruptions,pressDrivingKey} from './drive-interruptions.js';
 import {bindWebGLRecovery,restoreGraphicsState} from './webgl-recovery.js';
 import {createView} from './render.js';
 import {DUSK_ROUTE,readWinterDusk,writeWinterDusk} from './winter-dusk.js';
-import {RAIN_ROUTE,RAIN_WIPER_LABELS,RAIN_WIPER_SHORT,nextRainWiper,normalizeRainWiper,readSummerRain,writeSummerRain} from './summer-rain.js';
+import {RAIN_ROUTE,RAIN_LEVEL,RAIN_WIPER_LABELS,RAIN_WIPER_SHORT,nextRainWiper,normalizeRainWiper,readSummerRain,writeSummerRain} from './summer-rain.js';
 import {createAudio} from './audio.js';
 import {createCar,resetCar,stepCar} from './physics.js';
 import {MAPS,normalizeSeason,readSeason,writeSeason} from './season.js';
@@ -483,7 +483,7 @@ function loop(now){
    const a=input();accumulator+=dt;
    while(accumulator>=STEP){stepCar(car,a,STEP,routeRoad(car.s));accumulator-=STEP;}
    if(elapsed-uiLast>.050){drawHud();uiLast=elapsed;}
-   if(elapsed-audioLast>.035){audio.update(car,a,camera==='cockpit');audioLast=elapsed;}
+   if(elapsed-audioLast>.035){audio.update(car,a,camera==='cockpit',summerRain?RAIN_LEVEL:0);audioLast=elapsed;}
  }
  if(state==='garage'&&engine&&elapsed-audioLast>.05){
    const info=selectedInfo();audio.update({...previewCar,rpm:info.idleRpm+Math.sin(elapsed*2.7)*16}, {throttle:0},false);audioLast=elapsed;

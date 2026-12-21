@@ -1,3 +1,4 @@
+import {E34_CLOCKS,makeE34Binnacle,makeE34Dash,makeE34CenterStack,paintE34Clocks} from './e34-cockpit.js';
 import {vehiclePaint} from './reflections.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -11,7 +12,7 @@ export const CABINS=freeze({
   palette:[0x283039,0x35404a,0x504840,0x8d8982,0xd18f58],cluster:'amber-twin',wheel:'four',trim:'dark',console:'classic',dashAngle:-.12}),
  priora:freeze({side:'left',driverX:-.343,eyeY:1.342,eyeZ:.291,view:64,dashY:.923,dashZ:-.755,width:.809,deck:1.408,roofY:1.531,hoodLow:.682,hoodBack:.903,hoodFront:-2.09,hoodWidth:.770,
   palette:[0x353c3b,0x535a58,0x687372,0x939d98,0x8bbea0],cluster:'green-round',wheel:'wide-three',trim:'molded',console:'vertical',dashAngle:-.04}),
- f90:freeze({side:'left',driverX:-.379,eyeY:1.301,eyeZ:.346,view:65,dashY:.935,dashZ:-.848,width:.902,deck:1.445,roofY:1.504,hoodLow:.790,hoodBack:.959,hoodFront:-2.43,hoodWidth:.874,
+ f90:freeze({side:'left',driverX:-.379,eyeY:1.346,eyeZ:.346,view:65,dashY:.935,dashZ:-.848,width:.902,deck:1.445,roofY:1.504,hoodLow:.790,hoodBack:.959,hoodFront:-2.43,hoodWidth:.874,
   palette:[0x202730,0x36434a,0x53646e,0x9caab1,0x70b0d1],cluster:'digital-widescreen',wheel:'cut-three',trim:'metal',console:'screen',dashAngle:-.16}),
  jzx100:freeze({side:'right',driverX:.350,eyeY:1.315,eyeZ:.313,view:64,dashY:.923,dashZ:-.772,width:.834,deck:1.376,roofY:1.517,hoodLow:.724,hoodBack:.918,hoodFront:-2.30,hoodWidth:.822,
   palette:[0x292b31,0x41444a,0x343338,0x696b71,0xe8c384],cluster:'tourer-analog',wheel:'tourer-four',trim:'smoked',console:'cassette',dashAngle:.07}),
@@ -265,12 +266,7 @@ function consoles(cfg,mats){
        tube({pos:[.104,y-.223,controlZ],scale:[.031,.010,.031]},capGeo,mats.dark));
    }
  }
- if(k==='classic'){
-   const panelW=ww*.80,cY=y-.139;
-   g.add(block(panelW,.079,.023,shift,cY,back+.063,mats.dark));
-   const radio=face(staticScreen(k,c),panelW*.64,.049,shift+.006,cY,back+.078);
-   g.add(radio,knob(.019,shift-panelW*.423,cY,back+.093,mats.metal),knob(.015,shift+panelW*.429,cY,back+.092,mats.lower));
- }
+ if(k==='classic')g.add(makeE34CenterStack(cfg,mats,{block,vent,knob}));
  if(k==='cassette'){
    // Japanese-market analog stack: twin dashboard outlets, small climate
    // indicator and a double-DIN radio, not an exposed tablet.
@@ -293,11 +289,11 @@ function consoles(cfg,mats){
  }
  if(k==='vertical')g.add(block(ww*.78,.041,.020,shift,y-.087,back+.063,mats.dark),
    face(staticScreen(k,c),ww*.67,.035,shift,y-.087,back+.077));
- for(const s of [-1,1]){
+ if(k!=='classic')for(const s of [-1,1]){
    const vy=k==='vertical'?y+.067:y-.037,vz=k==='vertical'?back+.027:back+.073;
    g.add(vent(ww*.389,k==='vertical'?.087:.054,shift+s*ww*.232,vy,vz,ventStyle,mats));
  }
- for(let j=-1;j<=1;j++){
+ if(k!=='classic')for(let j=-1;j<=1;j++){
    g.add(knob(k==='cassette'?.016:.020,shift+j*ww*.248,y-.254,back+.072,mats.metal));
    const small=block(.019,.011,.029,shift+j*ww*.243,y-.213,back+.068,mats.lower);g.add(small);
  }
@@ -308,6 +304,22 @@ function consoles(cfg,mats){
    for(const s of [-1,1])g.add(block(w*.46,.004,.007,s*w*.42,y-.052,z+.120,light));
  }
  return g;
+}
+function e34Gauges(cfg,mats){
+ const profile=getVehicle('e34'),cv=document.createElement('canvas');
+ cv.width=E34_CLOCKS.width;cv.height=E34_CLOCKS.height;
+ const ctx=cv.getContext('2d',{alpha:false}),tx=new T.CanvasTexture(cv);
+ tx.colorSpace=T.SRGBColorSpace;tx.generateMipmaps=false;tx.minFilter=T.LinearFilter;
+ const g=makeE34Binnacle(cfg,mats,tx),read={speed:0,rpm:profile.idleRpm,gear:1};
+ function update(state){
+   const speed=Math.max(0,Number(state.speed)||0),rpm=Math.max(0,Number(state.rpm)||0),gear=state.gear;
+   // No event/state data is invented for the decorative, unpowered auxiliary faces.
+   Object.assign(read,{speed,rpm,gear});
+   paintE34Clocks(ctx,{speed,rpm,gear,redline:profile.redline});
+   tx.needsUpdate=true;
+ }
+ update(read);
+ return {g,update,read};
 }
 function gauges(id,cfg,mats){
  const profile=getVehicle(id),kind=cfg.cluster,d=cfg.driverX;
@@ -462,7 +474,12 @@ export function makeCabin(id){
    const parts=new T.Group();
    // Keep the factory static meshes identical until a licensed shell loads.
    // Shared parts have a separate firewall behind the borrowed dash openings.
-   if(!shared)parts.add(moldedDash(cfg,mats));
+   if(!shared){
+     if(id==='e34'){
+       mats.leather.side=T.DoubleSide;
+       parts.add(makeE34Dash(cfg,mats,{dashLeadingEdge,dashStations,skinGrid,block}));
+     }else parts.add(moldedDash(cfg,mats));
+   }
    parts.add(bonnet(cfg,mats),doorsAndRoof(cfg,mats,!shared),baseConsole,
      block(cfg.width*2.00,.061,2.38,0,.469,.100,mats.lower),
      block(cfg.width*1.80,.30,.080,0,.628,cfg.dashZ+.04,mats.lower));
@@ -470,7 +487,7 @@ export function makeCabin(id){
    return bake(parts);
  }
  const cabin=staticShell(false),factory=id==='w212'?cabin.children.slice():null;
- const cluster=gauges(id,cfg,mats),{wheel,rotor,rimRadius}=steeringWheel(cfg,mats);
+ const cluster=id==='e34'?e34Gauges(cfg,mats):gauges(id,cfg,mats),{wheel,rotor,rimRadius}=steeringWheel(cfg,mats);
  const driver=makeDriverHands(cfg,wheel,rimRadius);
  cabin.add(cluster.g,wheel,driver.root,driver.brake,driver.selector);
  let alternate;

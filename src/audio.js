@@ -1,3 +1,4 @@
+import {makeRainAudio} from './rain-audio.js';
 const clamp=(a,b,c)=>Math.min(c,Math.max(b,a));
 const tones={
  e34:[6,[.61,1,.72,.48,.21,.23,.18,.095,.07],[.80,.4,.75,.19,.15,.10,.08],.00,1],
@@ -42,7 +43,7 @@ export function createAudio(){
    engine.start();exhaust.start();turbo.start();src.start();
    return {engine,exhaust,turbo};
  }
- let nodes;
+ let nodes,rainTrack,rainUnavailable=false;
  function target(node,value,constant=.07){node.setTargetAtTime(value,ctx.currentTime,constant);}
  function output(){if(ctx)target(master.gain,active&&!muted?.77*levels.volume:0,.085);}
  return {
@@ -57,7 +58,7 @@ export function createAudio(){
        nodes.exhaust.setPeriodicWave(makeWave(configuration[2]));
      }
    },
-   setActive(v){active=v;output();},
+   setActive(v){active=v;if(!v)rainTrack?.(0);output();},
    setMuted(v){muted=v;output();},
    setLevels({volume,engine,environment}){
      levels={volume:clamp(volume/100,0,1),engine:clamp(engine/100,0,1),environment:clamp(environment/100,0,1)};
@@ -67,8 +68,13 @@ export function createAudio(){
        output();
      }
    },
-   update(s,input,cockpit){
+   update(s,input,cockpit,rainStrength=0){
      if(!ctx||!nodes||ctx.state!=='running'||!active)return;
+     if(rainStrength>0&&!rainTrack&&!rainUnavailable){
+       try{rainTrack=makeRainAudio(ctx,ambientMix);}
+       catch{rainUnavailable=true;/* Keep existing game audio available. */}
+     }
+     rainTrack?.(rainStrength,s.speed,cockpit);
      const load=Number(input.throttle||0),rpm=clamp(s.rpm,700,7450),speed=s.speed;
      const fire=rpm*configuration[0]/120;
      target(nodes.engine.frequency,fire,.055);target(nodes.exhaust.frequency,fire*.5,.060);
