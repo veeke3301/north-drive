@@ -6,6 +6,8 @@ import {e34Fascia,e34PanelDetails,E34_EXT_REFERENCES} from './e34-detail.js';
 import {jzx100Fascia,jzx100PanelDetails,jzx100FasciaDepth,JZX100_EXT_REFERENCES} from './jzx100-detail.js';
 import {f90Fascia,f90PanelDetails,f90FasciaDepth,F90_EXT_REFERENCES} from './f90-detail.js';
 
+import {prioraFascia,prioraFasciaDepth,prioraPanelDetails,prioraGreenhouse,PRIORA_EXT_REFERENCES} from './priora-detail.js';
+
 const TAU=Math.PI*2;
 const boxGeo=new T.BoxGeometry(1,1,1);
 const capGeo=new T.CylinderGeometry(1,1,1,32);
@@ -18,6 +20,7 @@ const materials={
  rim:m(0x9ca5a8,.76,.32), smoked:m(0x66808d,.65,.38),
  plate:m(0xc9cbc5,.14,.56), depth:m(0x485155,.49,.59),
 };
+const prioraWheelCover=m(0x9ca5a8,.58,.36);prioraWheelCover.side=T.DoubleSide;
 const style={
  e34:{
  shoulder:.085,relief:.018,body:[
@@ -25,9 +28,9 @@ const style={
  glass:[[-.191,.936,.897],[-.055,.757,1.365],[.041,.741,1.382],[.136,.728,1.379],[.205,.699,1.351],[.317,.892,.932]],frontDoor:-.185,pillar:.039,backDoor:.278,bumper:'classic',rim:'directional-five',dish:.045,
  },
  priora:{
- shoulder:.096,relief:.011,body:[
- [-.5,.852,.316,.823],[-.474,.919,.269,.823],[-.419,.984,.209,.835],[-.31,1,.168,.835],[-.194,.997,.183,.893],[-.067,.986,.179,.898],[.143,1,.182,.913],[.297,.984,.193,.939],[.416,.943,.223,.907],[.48,.904,.278,.840],[.50,.876,.318,.807]],
- glass:[[-.248,.91,.856],[-.095,.750,1.392],[.025,.734,1.411],[.141,.694,1.392],[.222,.659,1.329],[.365,.874,.933]],frontDoor:-.229,pillar:.047,backDoor:.326,bumper:'small',rim:'six',dish:.029,
+ shoulder:.071,relief:.011,body:[
+ [-.5,.858,.323,.819],[-.475,.931,.255,.845],[-.423,.979,.223,.874],[-.312,1,.192,.901],[-.216,.996,.188,.924],[-.065,.992,.183,.932],[.124,.997,.185,.949],[.264,1,.192,.962],[.362,.993,.209,.967],[.433,.972,.226,.955],[.478,.931,.262,.938],[.50,.898,.319,.914]],
+ glass:[[-.255,.934,.904],[-.097,.769,1.393],[.027,.763,1.420],[.143,.730,1.400],[.206,.695,1.351],[.342,.892,.958]],frontDoor:-.222,pillar:.048,backDoor:.279,bumper:'small',rim:'priora-cover',dish:.029,
  },
  f90:{
  shoulder:.124,relief:.008,body:[
@@ -108,12 +111,13 @@ function sideAt(c,side,z,y,add=0){
 }
 function sweptAt(c,z,u){
  const a=clip((c.frontZ+.340-z)/.340,0,1),b=clip((z-c.rearZ+.330)/.330,0,1);
- return z+u**2*(a*(c.id==='f90'?.155:c.id==='jzx100'?.112:.067)-b*(c.id==='f90'?.102:c.id==='jzx100'?.107:.052));
+ return z+u**2*(a*(c.id==='f90'?.155:c.id==='jzx100'?.112:c.id==='priora'?.196:.067)-b*(c.id==='f90'?.102:c.id==='jzx100'?.107:c.id==='priora'?.151:.052));
 }
 function surfaceTop(c,top,u,z){
  const t=tAt(c,z),abs=Math.abs(u);
  const hood=(c.id==='e34'?1-easing((t+.249)/.12):0)*.014*Math.exp(-((abs-.33)**2)/.071);
- return top-fasciaShoulder(c,z)*abs**3.12+hood;
+ const wing=c.id==='priora'?.076*easing((abs-.40)/.60)*(1-easing((t+.5)/.13)):0;
+ return top-fasciaShoulder(c,z)*abs**3.12+hood+wing;
 }
 function topPoint(c,z,u){
  const [w,,top]=shapeAt(c,z);
@@ -134,11 +138,11 @@ function e34Inset(y,u,front){
 function bodyGeometry(c,paint){
  const points=[],indices=[];
  const zSet=new Set(c.design.body.map(p=>zAt(c,p[0])));
- const rowsTarget=c.id==='e34'?76:c.id==='f90'?53:c.id==='jzx100'?51:98;
+ const rowsTarget=c.id==='priora'?59:c.id==='e34'?76:c.id==='f90'?53:c.id==='jzx100'?51:98;
  for(let p=0;p<=rowsTarget;p++)zSet.add(zAt(c,p/rowsTarget-.5));
  for(let d of [-1,1]){
    const r=tyreRadius(c.tyres[d<0?0:1])+.036,ax=d*c.wheelbase*.5;
-   const arcs=c.id==='e34'?22:c.id==='f90'?18:c.id==='jzx100'?18:32;
+   const arcs=c.id==='priora'?18:c.id==='e34'?22:c.id==='f90'?18:c.id==='jzx100'?18:32;
    for(let j=0;j<=arcs;j++)zSet.add(ax+Math.cos(j*Math.PI/arcs)*(r+.021));
  }
  const zz=[...zSet].sort((a,b)=>a-b),columns=[0,.18,.38,.60,.82,1];
@@ -176,14 +180,15 @@ function bodyGeometry(c,paint){
  const ends=new T.Group();
  for(const d of [-1,1]){
    const z=d<0?c.frontZ:c.rearZ,x=row(z),p=[],idx=[];
-   if(c.id==='e34'||c.id==='f90'||c.id==='jzx100'){
+   if(c.id==='e34'||c.id==='f90'||c.id==='jzx100'||c.id==='priora'){
      const levels=[0,.16,.27,.39,.50,.605,.650,.694,.766,.819,.872,.93,1];
      const samples=[-1,-.96,-.91,-.83,-.72,-.56,-.39,-.23,-.09,0,.09,.23,.39,.56,.72,.83,.91,.96,1];
      for(let j=0;j<samples.length;j++){
        const u=samples[j],top=ridge(x.top,u,z),zz=swept(z,Math.abs(u)),tx=u*x.w*.977;
        for(let k=0;k<levels.length;k++){
          const y=lerp(x.low+.013,top,levels[k]);
-         p.push(tx,y,zz+(c.id==='f90'?f90FasciaDepth(y,u,d<0):c.id==='jzx100'?jzx100FasciaDepth(y,u,d<0):e34Inset(y,u,d<0)));
+         const xx=c.id==='priora'?u*lerp(x.w*.977,Math.abs(sideAt(c,1,z,y)[0]),easing((Math.abs(u)-.65)/.35)):tx;
+         p.push(xx,y,zz+(c.id==='priora'?prioraFasciaDepth(y,u,d<0):c.id==='f90'?f90FasciaDepth(y,u,d<0):c.id==='jzx100'?jzx100FasciaDepth(y,u,d<0):e34Inset(y,u,d<0)));
          if(j&&k){const n=j*levels.length+k,v=n-levels.length;idx.push(v-1,n-1,n,v-1,n,v);}
        }
      }
@@ -220,24 +225,24 @@ function archesAndSides(c,paint){
    };
    g.add(linePath(cut(start,.009,.038),.006,.005,materials.gasket),
      linePath(cut(middle,.012,.003),.006,.005,materials.gasket),
-     linePath(cut(end,.006,.094),.006,.005,materials.gasket));
-   const path=[];for(let i=0;i<=26&&c.id!=='e34';i++){const z=zAt(c,-.47+i*.941/26),[,lo,hi]=shapeAt(c,z), y=lerp(lo,hi,c.id==='e34'?.52:.64);
+     linePath(c.id==='priora'?[[.184,.259],[.190,.387],[.201,.487],[.216,.593],[.245,.677],[.270,.790],[.278,.925]].map(([t,y])=>sideAt(c,side,zAt(c,t),y,.004)):cut(end,.006,.094),.006,.005,materials.gasket));
+   const path=[];for(let i=0;i<=26&&c.id!=='e34'&&c.id!=='priora';i++){const z=zAt(c,-.47+i*.941/26),[,lo,hi]=shapeAt(c,z), y=lerp(lo,hi,c.id==='e34'?.52:.64);
      if(y>=arches(c,z,lo)+.025)path.push(sideAt(c,side,z,y,c.id==='e34'?.003:.002));else if(path.length>1){g.add(linePath(path.splice(0),.010,.007,c.id==='e34'?materials.trim:paint));}}
    if(path.length>1)g.add(linePath(path,.010,.007,c.id==='e34'?materials.trim:paint));
-   for(const t of [middle-.041,end-.068]){
+   for(const t of c.id==='priora'?[]:[middle-.041,end-.068]){
      const z=zAt(c,t),[,lo,hi]=shapeAt(c,z),y=lerp(lo,hi,.83),p=sideAt(c,side,z,y,.014);
      g.add(block(.027,.027,.125,p[0],y,z,c.id==='f90'||c.id==='priora'?paint:materials.trim));
    }
    const mirrorX=side*(c.mirrorWidth*.5-.089), mz=zAt(c,start+.008), my=c.design.glass[0][2]+.112;
    const base=block(.115,.046,.110,side*(c.width*.5-.023),my-.030,mz,materials.trim);
    const oval=new T.SphereGeometry(1,14,9);
-   const rounded=c.id==='e34'||c.id==='f90'||c.id==='jzx100';
+   const rounded=c.id==='e34'||c.id==='f90'||c.id==='jzx100'||c.id==='priora';
    const mirror=rounded?mesh(oval,paint,mirrorX,my,mz+.038):block(.178,.104,.161,mirrorX,my,mz+.038,paint);
    if(rounded){mirror.scale.set(.089,.052,.084);if(c.id==='e34')mirror.rotation.y=side*.095;}else oval.dispose();
    mirror.name='mirror-housing';
-   const glass=(c.id==='f90'||c.id==='jzx100')?mesh(new T.CircleGeometry(1,16),materials.smoked,mirrorX,my+.002,mz+.107):
+   const glass=(c.id==='f90'||c.id==='jzx100'||c.id==='priora')?mesh(new T.CircleGeometry(1,16),materials.smoked,mirrorX,my+.002,mz+.107):
      block(.135,.070,.009,mirrorX,my+.006,mz+.123,materials.chrome);
-   if(c.id==='f90'||c.id==='jzx100'){
+   if(c.id==='f90'||c.id==='jzx100'||c.id==='priora'){
      glass.scale.set(.073,.035,1);
      glass.rotation.y=-side*.16;
      g.add(makeRod([side*(c.width*.465),my+.028,mz-.029],[mirrorX-side*.056,my+.030,mz+.009],.030,.029,paint));
@@ -356,7 +361,8 @@ function facePt(c,frac,y,dir,layer=.010){
  const px=u*bodyWidth*.967;
  const top=surfaceTop(c,row[3],u,z);
  const py=clip(y,row[2]+.017,top-.004);
- return [px,py,clip(sweptAt(c,z,Math.abs(u))+(c.id==='e34'?e34Inset(py,u,front):c.id==='f90'?f90FasciaDepth(py,u,front):c.id==='jzx100'?jzx100FasciaDepth(py,u,front):0)+(front?-layer:layer),c.frontZ+.0005,c.rearZ-.0005)];
+ const xx=c.id==='priora'?u*lerp(bodyWidth*.977,Math.abs(sideAt(c,1,z,py)[0]),easing((Math.abs(u)-.65)/.35)):px;
+ return [xx,py,clip(sweptAt(c,z,Math.abs(u))+(c.id==='e34'?e34Inset(py,u,front):c.id==='f90'?f90FasciaDepth(py,u,front):c.id==='jzx100'?jzx100FasciaDepth(py,u,front):c.id==='priora'?prioraFasciaDepth(py,u,front):0)+(front?-layer:layer),c.frontZ+.0005,c.rearZ-.0005)];
 }
 function facade(c,shape,dir,mat,side=1,gap=.008){
  const geometry=[],idx=[],n=shape.length;
@@ -467,7 +473,7 @@ function wheelTyre(radius,width,segments=40){
 }
 function wheels(c){
  const g=new T.Group(),out=[];
- const kind=c.design.rim,spokes={basket:10,six:6,split:5,five:5,multispoke:9,'directional-five':5}[kind];
+ const kind=c.design.rim,spokes={basket:10,six:6,'priora-cover':6,split:5,five:5,multispoke:9,'directional-five':5}[kind];
  for(const side of [-1,1])for(const front of [true,false]){
    const tyreSpec=c.tyres[front?0:1],radius=tyreRadius(tyreSpec),width=tyreSpec[0]/1000;
    const rad=tyreSpec[2]*.0254*.5,track=front?c.frontTrack:c.rearTrack;
@@ -481,11 +487,26 @@ function wheels(c){
    rimParts.push(lip);
    const backing=mesh(capGeo,materials.trim,0,end+side*dish,0);backing.scale.set(rad*.957,.022,rad*.957);rimParts.push(backing);
    const rotor=mesh(new T.RingGeometry(rad*.32,rad*.76,35),materials.depth,0,end+side*dish*.75,0);rotor.rotation.x=side<0?-Math.PI*.5:Math.PI*.5;rimParts.push(rotor);
-   rimParts.push(block(rad*.20,.025,rad*.44,rad*.63,end+side*dish*.57,0,materials.brake));
+   rimParts.push(block(rad*.20,.025,rad*.44,rad*.63,end+side*dish*.57,0,c.id==='priora'?materials.depth:materials.brake));
    for(let i=0;i<spokes;i++){
      const a=i*TAU/spokes;
      const radAt=(r,angle,y)=>[Math.sin(angle)*r,y,Math.cos(angle)*r];
-     if(kind==='directional-five'){
+     if(kind==='priora-cover'){
+       // Stock-style 14-inch pressed cover, flat hub and six rounded scalloped openings;
+       // the holes are real gaps, not black shapes painted on a flat silver disc.
+       const pts=[],ix=[];
+       for(let j=0;j<=8;j++){
+         const t=j/8,phase=a+(t-.5)*Math.PI*2/spokes,opening=Math.sin(Math.PI*t)**1.55;
+         const ri=.86-.32*opening,ro=.93;
+         pts.push(...radAt(rad*ri,phase,end-side*(.006+.010*(1-ri))),...radAt(rad*ro,phase,end+side*.003));
+         if(j){let q=2*j;ix.push(q-2,q,q+1,q-2,q+1,q-1);}
+       }
+       const built=prioraWheelCover;
+       rimParts.push(shell(pts,ix,built,'2170-round-cover-edge'));
+       const q=[...radAt(rad*.28,a-.35,end-side*.013),...radAt(rad*.28,a+.35,end-side*.013),
+         ...radAt(rad*.91,a+.123,end+side*.002),...radAt(rad*.91,a-.123,end+side*.002)];
+       rimParts.push(shell(q,[0,1,2,0,2,3],built,'2170-stamped-rib'));
+     }else if(kind==='directional-five'){
        const f=(r,phase,axial)=>radAt(rad*r,a+side*phase,end+side*axial),p=[
          ...f(.244,-.30,.006),...f(.254,.23,.004),...f(.508,.263,.011),...f(.944,.386,.011),
          ...f(.949,.064,.012),...f(.716,-.099,.010),...f(.414,-.313,.003),
@@ -503,9 +524,10 @@ function wheels(c){
        rimParts.push(makeRod(a0,b,rad*(kind==='five'?.21:kind==='six'?.15:.102),.016,style));
      }
    }
-   const cap=mesh(capGeo,style,0,end-side*.009,0);cap.scale.set(rad*.238,.021,rad*.238);rimParts.push(cap);
-   for(let j=0;j<5;j++){
-     const a=j*TAU/5;
+   const cap=mesh(capGeo,style,0,end-side*.009,0);const capRatio=kind==='priora-cover'?.32:.238;cap.scale.set(rad*capRatio,.021,rad*capRatio);rimParts.push(cap);
+   const bolts=kind==='priora-cover'?4:5;
+   for(let j=0;j<bolts;j++){
+     const a=j*TAU/bolts;
      const bolt=mesh(capGeo,materials.depth,Math.cos(a)*rad*.172,end-side*.023,Math.sin(a)*rad*.172);
      bolt.scale.set(.008,.010,.008);rimParts.push(bolt);
    }
@@ -587,10 +609,12 @@ export function makeGarageModel(id) {
  const car=new T.Group(), paint=m(0xa6a6a6,.48,.30), roll=wheels(c);
  const front=id==='e34'?e34Fascia(c,paint,{facade,facePt,shell,linePath,makeRod,mesh}):
    id==='f90'?f90Fascia(c,paint,{facade,facePt,linePath,makeRod,mesh}):
-   id==='jzx100'?jzx100Fascia(c,paint,{facade,facePt,linePath,mesh}):fascia(c,paint);
+   id==='jzx100'?jzx100Fascia(c,paint,{facade,facePt,linePath,mesh}):
+   id==='priora'?prioraFascia(c,paint,{facade,facePt,linePath,shell,sideAt,sweptAt,materials}):fascia(c,paint);
  const {o,ends}=bodyGeometry(c,paint);
- const greenhouseMesh=greenhouse(c,paint);
+ const greenhouseMesh=id==='priora'?prioraGreenhouse(c,paint,{zAt,shapeAt,shell,linePath,profileAt,tint:materials.tint,blackGlass:materials.blackGlass}):greenhouse(c,paint);
  const details=archesAndSides(c,paint);
+ if(id==='priora')details.add(prioraPanelDetails(c,paint,{zAt,sideAt,sweptAt,topPoint,shell,linePath,block}));
  if(id==='e34')details.add(e34PanelDetails(c,paint,{shapeAt,sideAt,zAt,topPoint,shell,linePath,block}));
  if(id==='f90')details.add(f90PanelDetails(c,paint,{shapeAt,sideAt,zAt,topPoint,shell,linePath,block}));
  if(id==='jzx100')details.add(jzx100PanelDetails(c,paint,{shapeAt,sideAt,zAt,topPoint,shell,linePath,block}));
@@ -609,5 +633,5 @@ export function makeGarageModel(id) {
    wheelbase:(roll.wheels[1].hub.position.z-roll.wheels[0].hub.position.z),
    frontTrack:Math.abs(roll.wheels[2].hub.position.x-roll.wheels[0].hub.position.x),
    rearTrack:Math.abs(roll.wheels[3].hub.position.x-roll.wheels[1].hub.position.x)};
- return {car,wheels:roll.wheels,paint,lamps:front.glow,tail:front.tail,spec,dimensions,reference:id==='e34'?E34_EXT_REFERENCES:id==='f90'?F90_EXT_REFERENCES:id==='jzx100'?JZX100_EXT_REFERENCES:null,lightX:c.width*.36,lightY:.747,lightZ:c.frontZ};
+ return {car,wheels:roll.wheels,paint,lamps:front.glow,tail:front.tail,spec,dimensions,reference:id==='priora'?PRIORA_EXT_REFERENCES:id==='e34'?E34_EXT_REFERENCES:id==='f90'?F90_EXT_REFERENCES:id==='jzx100'?JZX100_EXT_REFERENCES:null,lightX:c.width*.36,lightY:.747,lightZ:c.frontZ};
 }

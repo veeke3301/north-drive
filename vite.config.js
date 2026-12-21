@@ -3,6 +3,17 @@ import {createHash} from 'node:crypto';
 import {readFile,readdir,writeFile} from 'node:fs/promises';
 import {resolve,relative,sep} from 'node:path';
 
+function northDriveRelease() {
+  const pkg=new URL('./package.json',import.meta.url);
+  return {
+    name:'north-drive-release',
+    async transformIndexHtml(html) {
+      const {version}=JSON.parse(await readFile(pkg,'utf8'));
+      return html.replace('__ND_RELEASE__',version);
+    }
+  };
+}
+
 function northDrivePwa() {
   let out;
   return {
@@ -27,4 +38,4 @@ function northDrivePwa() {
     }
   };
 }
-export default defineConfig({base:'./',plugins:[northDrivePwa()],build:{target:'es2022'}});
+export default defineConfig({base:'./',plugins:[northDriveRelease(),northDrivePwa()],build:{target:'es2022'}});
