@@ -90,3 +90,5 @@ npm run dev
 См. [этапы разработки](ROADMAP.md) и [историю изменений](CHANGELOG.md).
 
 Внешняя библиотека рендеринга: [Three.js, лицензия MIT](public/licenses/three.txt).
+
+The optional Mercedes W212 cockpit surfaces are credited in [Mercedes W212 shared cabin surfaces](docs/assets/W212-shared-cabin.md).

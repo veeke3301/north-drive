@@ -9,6 +9,8 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 #vignette{pointer-events:none;background:radial-gradient(ellipse at 52% 43%,transparent 34%,rgba(13,20,30,.4));}
 #hud{position:absolute;top:max(18px,env(safe-area-inset-top));left:max(19px,env(safe-area-inset-left));right:max(19px,env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none}
 .journey{padding:10px 14px;background:#131d27bf;border:1px solid #edf8ff28;border-radius:12px;display:grid;grid-template-columns:repeat(2,auto);align-items:end;column-gap:13px;font-variant-numeric:tabular-nums}
+#cabin-alert{position:absolute;top:calc(100% + 6px);left:0;max-width:min(270px,75vw);padding:5px 8px;border:1px solid #edf8ff28;border-radius:8px;background:#131d27df;color:#edf5f9;font-size:11px;}
+.garage-note a{color:#dcecff;text-underline-offset:2px;}
 .journey .overline{grid-column:span 2}
 .journey strong{font-size:clamp(16px,2vw,24px)}
 .journey small,.journey time{color:var(--muted);font-size:11px}

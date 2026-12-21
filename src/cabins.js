@@ -154,7 +154,7 @@ function bonnet(cfg,mats){
  mats.paint.side=T.DoubleSide;
  const g=new T.Group();g.add(...parts);return g;
 }
-function doorsAndRoof(cfg,mats){
+function doorsAndRoof(cfg,mats,decorated=true){
  const {width:w,dashY:y,dashZ:z,roofY}=cfg,g=new T.Group();
  const liner=[[-w*.78,roofY+.004,-.196], [w*.78,roofY+.004,-.196],
    [-w*.83,roofY+.044,.55], [w*.83,roofY+.044,.55],
@@ -173,8 +173,8 @@ function doorsAndRoof(cfg,mats){
      skinGrid([dashEnd,[[edge[0],edge[1],edge[2]],[a[0]+s*.049,a[1]+.025,a[2]],[doorOuterX,beltY,frontDoorZ]]],mats.liner),
      skinGrid([[[doorInnerX,beltY,frontDoorZ],[doorInnerX,beltY,backDoorZ]],[[doorOuterX,beltY+.025,frontDoorZ],[doorOuterX,beltY+.025,backDoorZ]]],mats.liner),
      skinGrid([[[fixedInnerX,floorY,frontDoorZ],[fixedInnerX,floorY,backDoorZ]],[[doorInnerX,beltY,frontDoorZ],[doorInnerX,beltY,backDoorZ]]],mats.liner),
-     skinGrid([[[doorInnerX,beltY,backDoorZ],[doorInnerX*.90,beltY+.016,rearShelfZ]],[[fixedInnerX,floorY,backDoorZ],[fixedInnerX*.90,floorY,rearShelfZ]]],mats.liner),
-     block(.077,.071,backDoorZ-frontDoorZ,s*(w-.027),y+.052,(frontDoorZ+backDoorZ)*.5,mats.leather),
+     skinGrid([[[doorInnerX,beltY,backDoorZ],[doorInnerX*.90,beltY+.016,rearShelfZ]],[[fixedInnerX,floorY,backDoorZ],[fixedInnerX*.90,floorY,rearShelfZ]]],mats.liner));
+   if(decorated)g.add(block(.077,.071,backDoorZ-frontDoorZ,s*(w-.027),y+.052,(frontDoorZ+backDoorZ)*.5,mats.leather),
      block(.044,.045,.71,s*(w-.043),y-.035,-.054,mats.trim),
      block(.065,.085,.261,s*(w-.077),y-.154,.108,mats.leather),
      block(.039,.042,.147,s*(w-.099),y-.077,-.200,mats.metal));
@@ -182,8 +182,10 @@ function doorsAndRoof(cfg,mats){
    // opening between belt line and rail for an unobstructed side view.
    g.add(rod(b,liner[s>0?3:2],.053,.066,mats.pillar),
      rod(liner[s>0?3:2],liner[s>0?5:4],.053,.066,mats.pillar));
-   const seat=block(.38,.541,.127,s*.38,.841,.780,mats.leather);
-   seat.rotation.x=-.19;g.add(seat);
+   if(decorated){
+     const seat=block(.38,.541,.127,s*.38,.841,.780,mats.leather);
+     seat.rotation.x=-.19;g.add(seat);
+   }
  }
  g.add(rod(liner[0],liner[1],.031,.063,mats.pillar),
    flat(liner,[0,1,3,0,3,2,2,3,5,2,5,4],mats.liner),
@@ -455,12 +457,33 @@ export function makeCabin(id){
    metal:material(p[3],.38,.67),dark:material(0x161b21,.76),
    paint:vehiclePaint(0x374a5a,.32,.50),accent:tone(p[4],1.22),
  };
- const staticParts=new T.Group();
- staticParts.add(moldedDash(cfg,mats),bonnet(cfg,mats),doorsAndRoof(cfg,mats),consoles(cfg,mats),
-   block(cfg.width*2.00,.061,2.38,0,.469,.100,mats.lower),
-   block(cfg.width*1.80,.30,.080,0,.628,cfg.dashZ+.04,mats.lower));
- const cabin=bake(staticParts),cluster=gauges(id,cfg,mats),{wheel,rotor,rimRadius}=steeringWheel(cfg,mats);
+ const baseConsole=consoles(cfg,mats);
+ function staticShell(shared){
+   const parts=new T.Group();
+   // Keep the factory static meshes identical until a licensed shell loads.
+   // Shared parts have a separate firewall behind the borrowed dash openings.
+   if(!shared)parts.add(moldedDash(cfg,mats));
+   parts.add(bonnet(cfg,mats),doorsAndRoof(cfg,mats,!shared),baseConsole,
+     block(cfg.width*2.00,.061,2.38,0,.469,.100,mats.lower),
+     block(cfg.width*1.80,.30,.080,0,.628,cfg.dashZ+.04,mats.lower));
+   if(shared)parts.add(block(cfg.width*1.98,.49,.032,0,.864,cfg.dashZ-.17,mats.liner));
+   return bake(parts);
+ }
+ const cabin=staticShell(false),factory=id==='w212'?cabin.children.slice():null;
+ const cluster=gauges(id,cfg,mats),{wheel,rotor,rimRadius}=steeringWheel(cfg,mats);
  const driver=makeDriverHands(cfg,wheel,rimRadius);
  cabin.add(cluster.g,wheel,driver.root,driver.brake,driver.selector);
- return {cabin,cfg,rotor,driver,paint:mats.paint,updateInstruments:cluster.update,readings:cluster.read};
+ let alternate;
+ function selectSharedTrim(surface){
+   if(!factory)return false;
+   if(surface&&!alternate){
+     alternate=staticShell(true);
+     alternate.name='licensed-w212-shared-trim';alternate.add(surface);
+     cabin.add(alternate);
+   }
+   for(const part of factory)part.visible=!surface;
+   if(alternate)alternate.visible=Boolean(surface);
+   return Boolean(surface);
+ }
+ return {cabin,cfg,rotor,driver,paint:mats.paint,selectSharedTrim,updateInstruments:cluster.update,readings:cluster.read};
 }

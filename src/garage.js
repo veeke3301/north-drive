@@ -28,13 +28,16 @@ export function normalizeGarage(raw){
    const rim=own(raw?.wheels??{},candidate)?raw.wheels[candidate]:undefined;
    if(typeof rim==='string'&&own(WHEEL_STYLES,rim))wheels[candidate]=rim;
  }
- return {vehicle:id,paint,wheels};
+ return {vehicle:id,paint,wheels,...(selectedCabin(raw,'w212')==='peter'?{w212Cabin:'peter'}:{})};
 }
 export function readGarage(storage){
  try{return normalizeGarage(JSON.parse(storage?.getItem(GARAGE_KEY)||'null'));}catch{return normalizeGarage(null);}
 }
 export function writeGarage(storage,values){
  try{if(!storage)return false;storage.setItem(GARAGE_KEY,JSON.stringify(normalizeGarage(values)));return true;}catch{return false;}
+}
+export function selectedCabin(garage,id=garage?.vehicle){
+ return id==='w212'&&garage&&own(garage,'w212Cabin')&&garage.w212Cabin==='peter'?'peter':'studio';
 }
 export const selectedPaint=(garage,id=garage.vehicle)=>garage.paint[id]||factoryPaint(id);
 export const selectedWheels=(garage,id=garage.vehicle)=>{

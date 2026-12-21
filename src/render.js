@@ -1,3 +1,4 @@
+import {loadSharedW212} from './licensed-w212-cabin.js';
 import {selectGuestBody} from './licensed-jzx.js';
 import {makeCockpitCamera} from './cockpit-camera.js';
 import {makeChaseCamera} from './chase-camera.js';
@@ -253,6 +254,32 @@ export function createView(canvas,options={}){
    for(const wheel of rig.wheels)rigWheelStyle=setWheelStyle(wheel,wheelStyle);
    if(id==='jzx100')selectGuestBody(rig,bodyChoice==='guest',bodyStatus);
  }
+ let cabinChoice='studio',cabinState='studio',cabinTask=null,sharedW212=null,cabinNotify=()=>{};
+ function reportCabin(status){
+   if(cabinState===status)return;
+   cabinState=status;cabinNotify(status);
+ }
+ function setCabinOption(requested,notify=()=>{}){
+   const next=rigID==='w212'&&requested==='peter'?'peter':'studio';
+   cabinNotify=notify;
+   if(next!==cabinChoice){
+     cabinChoice=next;
+     if(next==='studio')cabinCache.get('w212')?.selectSharedTrim(null);
+     cabinState=next==='peter'?'queued':'studio';
+   }
+   cabinNotify(cabinState);
+ }
+ function activateW212Cabin(){
+   if(rigID!=='w212'||cabinChoice!=='peter'||cabinState==='peter')return;
+   if(sharedW212){cabinRig.selectSharedTrim(sharedW212);reportCabin('peter');return;}
+   if(cabinTask||cabinState==='fallback')return;
+   reportCabin('loading');
+   // Choosing it in the garage never starts a download. This only runs in
+   // the actual first-person driving view. Keep the original cabin visible.
+   cabinTask=loadSharedW212().then(surface=>{sharedW212=surface;}).catch(()=>{
+     if(cabinChoice==='peter')reportCabin('fallback');
+   }).finally(()=>{cabinTask=null;});
+ }
  function carLights(lights,garage,dusk=false){
    for(const mat of rig.lamps){
       if(!headRest.has(mat))headRest.set(mat,mat.emissiveIntensity);
@@ -385,6 +412,7 @@ export function createView(canvas,options={}){
      desired.copy(rover).addScaledVector(heading,-4.8*Math.cos(a)).addScaledVector(right,4.8*Math.sin(a));
      desired.y+=1.80;aim.copy(rover).addScaledVector(right,-1.30).addScaledVector(heading,.45);aim.y+=.86;
    }else if(view==='cockpit'){
+     activateW212Cabin();
      cabinRig.rotor.rotation.z=-state.steer*1.52;
      cabinRig.driver.update(state,cabinRig.rotor.rotation.z,dt);
      if(elapsed-lastTick>.048||lastView!=='cockpitdrive'){cabinRig.updateInstruments(state);lastTick=elapsed;}
@@ -439,12 +467,12 @@ export function createView(canvas,options={}){
  function getDiagnostics(){
    return {season,chunks:[...chunks.keys()].sort((a,b)=>a-b), origin:[originX,originZ],
      originIndex,window:lastPlan&&[lastPlan.first,lastPlan.last],vehicle:rigID,wheelStyle:rigWheelStyle,
-     cockpit:cockpit.visible&&!garageView&&{vehicle:rigID,driverSide:cabinRig.cfg.side,cluster:cabinRig.cfg.cluster,steeringAngle:cabinRig.rotor.rotation.z,driverHands:cabinRig.driver.read,...cabinRig.readings},
+     cockpit:cockpit.visible&&!garageView&&{vehicle:rigID,driverSide:cabinRig.cfg.side,cluster:cabinRig.cfg.cluster,steeringAngle:cabinRig.rotor.rotation.z,driverHands:cabinRig.driver.read,sharedCabin:rigID==='w212'?cabinState:'studio',...cabinRig.readings},
      garage:garageView&&{...garageView,vehicle:rigID,wheelStyle:rigWheelStyle,paintHex:rig.paint.color.getHex(),dimensions:rig.dimensions,spots:showroom.spots.map(x=>x.intensity)},
      geometries:gl.info.memory.geometries, drawCalls:gl.info.render.calls,
      triangles:gl.info.render.triangles,dusk:{selected:winterDusk,...winterLights.diagnostics()},reflections:reflection.diagnostics()};
  }
  setSeason(options.season);
  setWinterDusk(options.winterDusk);
- return {frame,getDiagnostics,setSettings,setVehicle,setSeason,setWinterDusk,setLightingSeason:lighting.setSeason};
+ return {frame,getDiagnostics,setSettings,setVehicle,setCabinOption,setSeason,setWinterDusk,setLightingSeason:lighting.setSeason};
 }

@@ -11,10 +11,10 @@ import {MAPS,normalizeSeason,readSeason,writeSeason,roadForSeason} from './seaso
 import {DEFAULT_PREFERENCES,normalizePreferences,readPreferences,writePreferences,qualityProfile} from './preferences.js';
 import {initPwa} from './pwa.js';
 import {getVehicle,VEHICLES} from './vehicles.js';
-import {readGarage,writeGarage,PAINTS,WHEEL_STYLES,selectedPaint,selectedWheels,wheelOrbit,wheelZoom} from './garage.js';
+import {readGarage,writeGarage,PAINTS,WHEEL_STYLES,selectedPaint,selectedWheels,selectedCabin,wheelOrbit,wheelZoom} from './garage.js';
 
 const by=id=>document.getElementById(id);
-const ui=Object.fromEntries(['drive','scene','hud','speed','gear','rpm','distance','trip-time','surface','tach-fill','menu','pause-menu','unsupported','start','pause','camera','camera-name','mute','resume','restart','reset-position','exit','retry','touch-wheel','menu-settings','pause-settings','settings-dialog','settings-close','settings-reset','settings-save-status','setting-muted','setting-haptics-row'].map(id=>[id,by(id)]));
+const ui=Object.fromEntries(['drive','scene','hud','speed','gear','rpm','distance','trip-time','surface','tach-fill','menu','pause-menu','unsupported','start','pause','camera','camera-name','mute','resume','restart','reset-position','exit','retry','touch-wheel','menu-settings','pause-settings','settings-dialog','settings-close','settings-reset','settings-save-status','setting-muted','setting-haptics-row','cabin-alert'].map(id=>[id,by(id)]));
 const audio=createAudio(),held=new Set(),contacts=new Map();
 const pedals=Array.from(document.querySelectorAll('[data-input]'));
 const fields=Array.from(document.querySelectorAll('[data-pref]'));
@@ -36,7 +36,8 @@ const keys={KeyW:'throttle',ArrowUp:'throttle',KeyS:'brake',ArrowDown:'brake',Ke
 const STEP=1/120,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const turnLimit=1.99;
 const garageIds=['garage-panel','garage-orbit','garage-back','garage-zoom-in','garage-zoom-out','garage-vehicles',
- 'garage-body-row','garage-body-style','garage-body-credit','garage-body-status','garage-color','garage-color-swatch','garage-wheel-style','garage-lights','garage-engine','garage-start','garage-note',
+ 'garage-body-row','garage-body-style','garage-body-credit','garage-body-status',
+ 'garage-cabin-row','garage-cabin-style','garage-cabin-credit','garage-cabin-status','garage-color','garage-color-swatch','garage-wheel-style','garage-lights','garage-engine','garage-start','garage-note',
  'garage-model-index','garage-model-name','garage-model-variant','garage-model-drive','garage-model-power','garage-model-weight','menu-garage','menu-car-label','menu-car-drive'];
 const g=Object.fromEntries(garageIds.map(id=>[id,by(id)]));
 const orbit=g['garage-orbit'],driveLabel={RWD:'Задний',FWD:'Передний',AWD:'Полный'};
@@ -83,11 +84,30 @@ function syncGarage(){
  g['garage-lights'].setAttribute('aria-pressed',String(lights));
  g['garage-engine'].setAttribute('aria-pressed',String(engine));
  for(const b of vehicleButtons)b.setAttribute('aria-pressed',String(b.dataset.vehicle===info.id));
+ const cabin=selectedCabin(garage),hasCabin=info.id==='w212';
+ g['garage-cabin-row'].hidden=!hasCabin;
+ g['garage-cabin-style'].value=cabin;
+ g['garage-cabin-credit'].hidden=!hasCabin||cabin!=='peter';
+ if(!hasCabin||cabin!=='peter')cabinStatus('studio');
  view?.setVehicle(info.id,selected.color,wheelStyle,toyotaBody,status=>{
    if(garage.vehicle!=='jzx100')return;
    g['garage-panel'].dataset.body=status;ui.drive.dataset.body=status;
    g['garage-body-status'].textContent=status==='loading'?'Загрузка модели…':status==='fallback'?'Модель не загрузилась; показан кузов NORTH DRIVE.':'';
- });audio.setVehicle(info);
+ });
+ if(view)view.setCabinOption(cabin,cabinStatus);
+ else if(cabin==='peter')cabinStatus('queued');
+ audio.setVehicle(info);
+}
+function cabinStatus(status){
+ if(garage.vehicle!=='w212')status='studio';
+ ui.drive.dataset.cabin=status;g['garage-panel'].dataset.cabin=status;
+ const notes={queued:'Появится в поездке при выборе вида из салона.',loading:'Загружается салон…',
+   fallback:'Не удалось загрузить салон. Сейчас используется штатный.'};
+ const note=notes[status]||'';
+ if(g['garage-cabin-status'].textContent!==note)g['garage-cabin-status'].textContent=note;
+ const alert=status==='fallback'?note:'';
+ if(ui['cabin-alert'].textContent!==alert)ui['cabin-alert'].textContent=alert;
+ ui['cabin-alert'].hidden=!alert;
 }
 function syncOrbit(){
  orbit.dataset.yaw=orbitView.yaw.toFixed(3);
@@ -118,6 +138,11 @@ for(const b of vehicleButtons)b.addEventListener('click',()=>{
 g['garage-body-style'].addEventListener('change',()=>{
  if(state!=='garage'||garage.vehicle!=='jzx100')return;
  toyotaBody=g['garage-body-style'].value==='guest'?'guest':'studio';saveSetting('jzx100Body',toyotaBody);syncGarage();
+});
+g['garage-cabin-style'].addEventListener('change',()=>{
+ if(state!=='garage'||garage.vehicle!=='w212')return;
+ garage={...garage,w212Cabin:g['garage-cabin-style'].value==='peter'?'peter':'studio'};
+ syncGarage();garageSave();
 });
 g['garage-color'].addEventListener('change',()=>{
  const id=g['garage-color'].value;

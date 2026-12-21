@@ -17,6 +17,7 @@
    <p id="fullscreen-status" role="status" hidden></p>
    <header id="hud">
     <div class="journey"><span class="overline"><i></i> <span id="route-hud-name">СЕВЕРНЫЙ ЛЕС</span></span><strong><span id="distance">0,00</span> <small>КМ</small></strong><time id="trip-time">00:00</time></div>
+    <div id="cabin-alert" role="status" hidden></div>
     <aside class="tools" aria-label="Управление видом">
      <button id="camera" class="glass" data-view="chase" type="button" title="Сменить камеру (C)" aria-label="Сменить камеру">ВИД <span id="camera-name">СЗАДИ</span></button>
      <button id="mute" class="glass" type="button" title="Отключить звук (M)" aria-pressed="false" aria-label="Без звука">ЗВУК</button>
@@ -94,11 +95,13 @@
       <label class="garage-color"><span id="garage-color-swatch"></span><select id="garage-color" aria-label="Цвет кузова"></select></label>
       <label class="garage-wheel-style"><span>Диски</span><select id="garage-wheel-style" aria-label="Диски"></select></label>
       <label id="garage-body-row" class="garage-wheel-style" hidden><span>Кузов</span><select id="garage-body-style" aria-label="Вариант кузова Toyota"><option value="studio">Tourer V · NORTH DRIVE</option><option value="guest">JZX100 · own.guest</option></select></label>
+      <label id="garage-cabin-row" class="garage-wheel-style" hidden><span>Салон</span><select id="garage-cabin-style" aria-label="Вариант салона Mercedes"><option value="studio">Штатный</option><option value="peter">W212 · Peter_D</option></select></label>
       <button id="garage-lights" class="glass" type="button" aria-pressed="false">Фары</button>
       <button id="garage-engine" class="glass" type="button" aria-pressed="false">Мотор</button>
       <button id="garage-start" class="action" type="button">На трассу</button>
      </div>
      <p id="garage-body-credit" class="garage-note" hidden><span id="garage-body-status" role="status"></span> Кузов: <a href="https://sketchfab.com/3d-models/toyota-mark-ii-jzx100-383483429d0e43378b7e049804b08fc4" target="_blank" rel="noopener noreferrer">own.guest</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Адаптация NORTH DRIVE. Точная комплектация оригинала не указана.</p>
+     <p id="garage-cabin-credit" class="garage-note" hidden>Общие детали W212: <a href="https://sketchfab.com/3d-models/mercedes-e-class-w212-119c5e10733142b197aa53b86f6aeb04" target="_blank" rel="noopener noreferrer">Peter_D</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Адаптация NORTH DRIVE, не салон AMG 1:1. <span id="garage-cabin-status" role="status"></span></p>
      <p id="garage-note" class="garage-note" role="status">Кузова собраны по заводским габаритам. Формы и игровые характеристики остаются приближёнными.</p>
     </div>
    </section>

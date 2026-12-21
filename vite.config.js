@@ -32,8 +32,8 @@ function northDrivePwa() {
       const template=await readFile(new URL('./pwa/sw.template.js',import.meta.url),'utf8');
       const hash=createHash('sha256').update(template);
       for(const path of files) hash.update(path).update('\0').update(await readFile(resolve(out,path)));
-      // Optional author-made body is cached on first selection, not on initial install.
-      const optional=files.filter(path=>/^assets\/jzx100-own-guest-[^/]+\.glb$/.test(path));
+      // Optional author-made vehicle parts and their loader are cached on demand.
+      const optional=files.filter(path=>/^assets\/(?:(?:jzx100-own-guest|w212-shared-cabin-peter)-[^/]+\.glb|GLTFLoader-[^/]+\.js)$/.test(path));
       const source=template.replace('__NORTH_DRIVE_VERSION__',JSON.stringify(hash.digest('hex').slice(0,20)))
         .replace('__NORTH_DRIVE_PRECACHE__',JSON.stringify(files.filter(path=>!optional.includes(path))))
         .replace('__NORTH_DRIVE_OPTIONAL__',JSON.stringify(optional));
