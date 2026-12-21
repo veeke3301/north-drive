@@ -1,4 +1,6 @@
 import './style.css';
+import './fullscreen.css';
+import {initFullscreen} from './fullscreen.js';
 import {createView} from './render.js';
 import {createAudio} from './audio.js';
 import {createCar,resetCar,stepCar} from './physics.js';
@@ -367,6 +369,6 @@ function loop(now){
  catch(e){console.error(e);if(state==='settings')closeSettings();show('unsupported');return;}
  frameId=requestAnimationFrame(loop);
 }
-syncView();applyPreferences();syncGarage();syncOrbit();drawHud();initPwa();
+syncView();applyPreferences();syncGarage();syncOrbit();drawHud();initPwa();initFullscreen();
 try {view=createView(ui.scene,prefs);syncGarage();frameId=requestAnimationFrame(loop);}
 catch(e){console.error(e);show('unsupported');}

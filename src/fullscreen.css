@@ -1,0 +1,12 @@
+#fullscreen-status{
+ position:fixed;z-index:30;pointer-events:none;left:50%;bottom:max(15px,env(safe-area-inset-bottom));transform:translateX(-50%);
+ width:max-content;max-width:min(420px,calc(100vw - 24px));margin:0;padding:8px 13px;border:1px solid #d5e0e650;
+ background:#102032f5;color:#f4f6fb;border-radius:12px;font-size:12px;line-height:1.35;text-align:center
+}
+#drive[data-state=driving] #fullscreen-status{top:max(66px,calc(env(safe-area-inset-top) + 60px));bottom:auto}
+.fullscreen-tool{padding:7px;min-width:42px}
+.fullscreen-tool svg{display:block;width:19px;height:19px;margin:auto}
+.fullscreen-tool [data-shrink],.fullscreen-tool[aria-pressed=true] [data-expand]{display:none}
+.fullscreen-tool[aria-pressed=true] [data-shrink]{display:block}
+@media(max-width:410px){.fullscreen-tool{min-width:42px}.tools #camera-name{display:none}.tools #camera{min-width:42px}}
+@media(max-width:350px){.tools{gap:3px}.tools .glass{letter-spacing:0;padding-inline:5px}}
