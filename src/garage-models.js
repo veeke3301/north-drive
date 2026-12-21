@@ -3,6 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {DEFAULT_WHEEL_STYLE,WHEEL_STYLES} from './garage.js';
 import {EXTERIOR_SPECS,tyreRadius} from './exterior-specs.js';
 import {e34Fascia,e34PanelDetails,E34_EXT_REFERENCES} from './e34-detail.js';
+import {f90Fascia,f90PanelDetails,f90FasciaDepth,F90_EXT_REFERENCES} from './f90-detail.js';
 
 const TAU=Math.PI*2;
 const boxGeo=new T.BoxGeometry(1,1,1);
@@ -106,7 +107,7 @@ function sideAt(c,side,z,y,add=0){
 }
 function sweptAt(c,z,u){
  const a=clip((c.frontZ+.340-z)/.340,0,1),b=clip((z-c.rearZ+.330)/.330,0,1);
- return z+u**2*(a*.067-b*.052);
+ return z+u**2*(a*(c.id==='f90'?.155:.067)-b*(c.id==='f90'?.102:.052));
 }
 function surfaceTop(c,top,u,z){
  const t=tAt(c,z),abs=Math.abs(u);
@@ -132,11 +133,11 @@ function e34Inset(y,u,front){
 function bodyGeometry(c,paint){
  const points=[],indices=[];
  const zSet=new Set(c.design.body.map(p=>zAt(c,p[0])));
- const rowsTarget=c.id==='e34'?76:98;
+ const rowsTarget=c.id==='e34'?76:c.id==='f90'?53:98;
  for(let p=0;p<=rowsTarget;p++)zSet.add(zAt(c,p/rowsTarget-.5));
  for(let d of [-1,1]){
    const r=tyreRadius(c.tyres[d<0?0:1])+.036,ax=d*c.wheelbase*.5;
-   const arcs=c.id==='e34'?22:32;
+   const arcs=c.id==='e34'?22:c.id==='f90'?18:32;
    for(let j=0;j<=arcs;j++)zSet.add(ax+Math.cos(j*Math.PI/arcs)*(r+.021));
  }
  const zz=[...zSet].sort((a,b)=>a-b),columns=[0,.18,.38,.60,.82,1];
@@ -174,14 +175,14 @@ function bodyGeometry(c,paint){
  const ends=new T.Group();
  for(const d of [-1,1]){
    const z=d<0?c.frontZ:c.rearZ,x=row(z),p=[],idx=[];
-   if(c.id==='e34'){
+   if(c.id==='e34'||c.id==='f90'){
      const levels=[0,.16,.27,.39,.50,.605,.650,.694,.766,.819,.872,.93,1];
      const samples=[-1,-.96,-.91,-.83,-.72,-.56,-.39,-.23,-.09,0,.09,.23,.39,.56,.72,.83,.91,.96,1];
      for(let j=0;j<samples.length;j++){
        const u=samples[j],top=ridge(x.top,u,z),zz=swept(z,Math.abs(u)),tx=u*x.w*.977;
        for(let k=0;k<levels.length;k++){
          const y=lerp(x.low+.013,top,levels[k]);
-         p.push(tx,y,zz+e34Inset(y,u,d<0));
+         p.push(tx,y,zz+(c.id==='f90'?f90FasciaDepth(y,u,d<0):e34Inset(y,u,d<0)));
          if(j&&k){const n=j*levels.length+k,v=n-levels.length;idx.push(v-1,n-1,n,v-1,n,v);}
        }
      }
@@ -229,10 +230,17 @@ function archesAndSides(c,paint){
    const mirrorX=side*(c.mirrorWidth*.5-.089), mz=zAt(c,start+.008), my=c.design.glass[0][2]+.112;
    const base=block(.115,.046,.110,side*(c.width*.5-.023),my-.030,mz,materials.trim);
    const oval=new T.SphereGeometry(1,14,9);
-   const mirror=c.id==='e34'?mesh(oval,paint,mirrorX,my,mz+.038):block(.178,.104,.161,mirrorX,my,mz+.038,paint);
-   if(c.id==='e34'){mirror.scale.set(.089,.052,.084);mirror.rotation.y=side*.095;}else oval.dispose();
+   const rounded=c.id==='e34'||c.id==='f90';
+   const mirror=rounded?mesh(oval,paint,mirrorX,my,mz+.038):block(.178,.104,.161,mirrorX,my,mz+.038,paint);
+   if(rounded){mirror.scale.set(.089,.052,.084);if(c.id==='e34')mirror.rotation.y=side*.095;}else oval.dispose();
    mirror.name='mirror-housing';
-   const glass=block(.135,.070,.009,mirrorX,my+.006,mz+.123,materials.chrome);
+   const glass=c.id==='f90'?mesh(new T.CircleGeometry(1,16),materials.smoked,mirrorX,my+.002,mz+.107):
+     block(.135,.070,.009,mirrorX,my+.006,mz+.123,materials.chrome);
+   if(c.id==='f90'){
+     glass.scale.set(.073,.035,1);
+     glass.rotation.y=-side*.16;
+     g.add(makeRod([side*(c.width*.465),my+.028,mz-.029],[mirrorX-side*.056,my+.030,mz+.009],.030,.029,paint));
+   }
    g.add(base,mirror,glass);
  }
  materials.well.side=T.DoubleSide;
@@ -347,7 +355,7 @@ function facePt(c,frac,y,dir,layer=.010){
  const px=u*bodyWidth*.967;
  const top=surfaceTop(c,row[3],u,z);
  const py=clip(y,row[2]+.017,top-.004);
- return [px,py,clip(sweptAt(c,z,Math.abs(u))+(c.id==='e34'?e34Inset(py,u,front):0)+(front?-layer:layer),c.frontZ+.0005,c.rearZ-.0005)];
+ return [px,py,clip(sweptAt(c,z,Math.abs(u))+(c.id==='e34'?e34Inset(py,u,front):c.id==='f90'?f90FasciaDepth(py,u,front):0)+(front?-layer:layer),c.frontZ+.0005,c.rearZ-.0005)];
 }
 function facade(c,shape,dir,mat,side=1,gap=.008){
  const geometry=[],idx=[],n=shape.length;
@@ -576,11 +584,13 @@ export function makeGarageModel(id) {
  if(!spec)throw new RangeError('Unknown vehicle geometry');
  const c={...spec,design:style[id]};
  const car=new T.Group(), paint=m(0xa6a6a6,.48,.30), roll=wheels(c);
- const front=id==='e34'?e34Fascia(c,paint,{facade,facePt,shell,linePath,makeRod,mesh}):fascia(c,paint);
+ const front=id==='e34'?e34Fascia(c,paint,{facade,facePt,shell,linePath,makeRod,mesh}):
+   id==='f90'?f90Fascia(c,paint,{facade,facePt,linePath,makeRod,mesh}):fascia(c,paint);
  const {o,ends}=bodyGeometry(c,paint);
  const greenhouseMesh=greenhouse(c,paint);
  const details=archesAndSides(c,paint);
  if(id==='e34')details.add(e34PanelDetails(c,paint,{shapeAt,sideAt,zAt,topPoint,shell,linePath,block}));
+ if(id==='f90')details.add(f90PanelDetails(c,paint,{shapeAt,sideAt,zAt,topPoint,shell,linePath,block}));
  const body=pack([o,ends,greenhouseMesh],'dimensioned-shell');
  const shellBounds=new T.Box3().setFromObject(body,true);
  const shellSize=shellBounds.getSize(new T.Vector3());
@@ -596,5 +606,5 @@ export function makeGarageModel(id) {
    wheelbase:(roll.wheels[1].hub.position.z-roll.wheels[0].hub.position.z),
    frontTrack:Math.abs(roll.wheels[2].hub.position.x-roll.wheels[0].hub.position.x),
    rearTrack:Math.abs(roll.wheels[3].hub.position.x-roll.wheels[1].hub.position.x)};
- return {car,wheels:roll.wheels,paint,lamps:front.glow,tail:front.tail,spec,dimensions,reference:id==='e34'?E34_EXT_REFERENCES:null,lightX:c.width*.36,lightY:.747,lightZ:c.frontZ};
+ return {car,wheels:roll.wheels,paint,lamps:front.glow,tail:front.tail,spec,dimensions,reference:id==='e34'?E34_EXT_REFERENCES:id==='f90'?F90_EXT_REFERENCES:null,lightX:c.width*.36,lightY:.747,lightZ:c.frontZ};
 }

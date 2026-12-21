@@ -201,6 +201,24 @@ function consoles(cfg,mats){
    const screenW=k==='screen'?.335:.265,tempY=k==='screen'?top+.084:top+.032;
    g.add(block(screenW+.025,.124,.050,shift,tempY,back-.050,mats.dark),
      face(staticScreen(k, c),screenW,.105,shift,tempY,back-.021));
+   if(k==='screen'){
+     // 2017 dashboard layout: freestanding glass display above twin vents,
+     // horizontal satin blade and console-mounted rotary control.
+     const faceZ=back-.021;
+     g.add(block(screenW+.017,.005,.009,shift,tempY-.057,faceZ+.005,mats.metal),
+       block(ww+.018,.012,.021,shift,y-.076,back+.070,mats.metal),
+       block(.191,.035,.025,shift,y-.154,back+.071,mats.dark),
+       block(.066,.010,.008,shift,y-.151,back+.086,mats.trim));
+     for(const side of [-1,1]){
+       g.add(knob(.029,side*.138,y-.154,back+.083,mats.metal),
+         knob(.023,side*.138,y-.154,back+.093,mats.dark));
+       g.add(block(w*.37,.010,.008,side*w*.58,y-.057,z+.126,mats.metal));
+     }
+     for(let i=0;i<8;i++)g.add(block(.015,.006,.010,(i-3.5)*.021,y-.197,back+.078,mats.dark));
+     const controlZ=back+.365;
+     g.add(tube({pos:[.104,y-.235,controlZ],scale:[.037,.018,.037]},capGeo,mats.metal),
+       tube({pos:[.104,y-.223,controlZ],scale:[.031,.010,.031]},capGeo,mats.dark));
+   }
  }
  if(k==='classic'||k==='cassette'){
    const panelW=ww*.80,cY=y-.139;
@@ -232,7 +250,7 @@ function gauges(id,cfg,mats){
  const profile=getVehicle(id),kind=cfg.cluster,d=cfg.driverX;
  const width=kind==='digital-widescreen'?.557:kind==='green-round'?.474:.498;
  const height=kind==='digital-widescreen'?.159:.192;
- const y=cfg.dashY+.187,z=cfg.dashZ+.196;
+ const y=cfg.dashY+.187+(kind==='digital-widescreen'?.044:0),z=cfg.dashZ+.196;
  const cv=document.createElement('canvas');cv.width=560;cv.height=194;
  const ctx=cv.getContext('2d',{alpha:false});
  const tx=new T.CanvasTexture(cv);tx.colorSpace=T.SRGBColorSpace;
@@ -279,19 +297,17 @@ function gauges(id,cfg,mats){
    Object.assign(read,{speed,rpm,gear:s.gear});
    ctx.fillStyle=kind==='digital-widescreen'?'#111922':'#11181d';ctx.fillRect(0,0,560,194);
    if(kind==='digital-widescreen'){
-     const left=0.76*PI,right=2.22*PI;
-     for(const [x,v,limit,accent] of [[121,speed,320,'#88bdcf'],[439,rpm,8000,'#d58a70']]){
-       arc(x,103,69,left,right,9,'#35424a');
-       arc(x,103,69,left,left+(right-left)*clamp(v/limit,0,1),9,accent);
-       arc(x,103,59,left,right,1.3,'#596a75');
-       for(let i=0;i<=8;i++){const a=left+(right-left)*i/8;
-         ctx.beginPath();ctx.moveTo(x+Math.cos(a)*53,103+Math.sin(a)*53);ctx.lineTo(x+Math.cos(a)*58,103+Math.sin(a)*58);
-         ctx.lineWidth=1;ctx.strokeStyle='#99a9b0';ctx.stroke();}
-     }
-     txt(Math.round(speed),121,116,'#e7f1f3',44,'center',true);txt('КМ/Ч',121,139,'#9cc7d3',12);
-     txt((rpm/1000).toFixed(1),439,116,'#e7f1f3',36,'center',true);txt('×1000',439,136,'#c7ada2',12);
-     txt(gear,280,119,'#ffbfa2',54,'center',true);txt('ПЕРЕДАЧА',280,151,'#a4b9c5',12);
-     txt('СЕВЕРНЫЙ ЛЕС',280,27,'#c0d0d7',14,'center',true);
+     // The launch-car digital panel recreates two circular instruments;
+     // both needles are driven by live telemetry rather than static labels.
+     drawDial(131,91,77,320,40,speed,'КМ/Ч','#deeced','#f5e5dd');
+     drawDial(429,91,77,8,1,rpm/1000,'×1000','#deeced','#f38c72',profile.redline/1000);
+     txt(gear,280,113,'#fffff8',46,'center',true);
+     ctx.fillStyle='#426c96';ctx.fillRect(264,46,8,13);
+     ctx.fillStyle='#3c446b';ctx.fillRect(274,46,8,13);
+     ctx.fillStyle='#b64146';ctx.fillRect(284,46,8,13);
+     txt('СЕВЕРНЫЙ ЛЕС',280,151,'#b3c2ca',12,'center',true);
+     txt(Math.round(speed),131,179,'#deeced',16,'center',true);
+     txt((rpm/1000).toFixed(1),429,179,'#deeced',16,'center',true);
    }else{
      const highlight=kind==='amber-twin'?'#e7bf9c':kind==='green-round'?'#c2e0cd':kind==='ivory-triple'?'#f0eaca':'#e0e6e8';
      const needle=kind==='green-round'?'#d8fbeb':kind==='silver-triple'?'#f58f78':'#f6a878';
@@ -323,7 +339,7 @@ function steeringWheel(cfg,mats){
  const angles=52,rim=[];
  for(let i=0;i<angles;i++){
    const a=i/angles*PI*2, x=Math.cos(a)*rimRadius,y=Math.sin(a)*rimRadius*(outer==='four'?.965:1);
-   rim.push(new T.Vector3(x,outer==='cut-three'?Math.max(-.148,y):y,Math.sin(a*2)*.003));
+   rim.push(new T.Vector3(x,y,Math.sin(a*2)*.003));
  }
  const path=new T.CatmullRomCurve3(rim,true),rGeo=new T.TubeGeometry(path,52,metal?.017:.018,8,true);
  moving.add(new T.Mesh(rGeo,mats.dark));
@@ -338,7 +354,14 @@ function steeringWheel(cfg,mats){
      moving.add(rod([s*.022,.006,-.003],[s*.162,.045,-.012],.049,.030,metal?mats.metal:mats.leather));
      moving.add(block(.062,.025,.016,s*.097,.038,.015,mats.dark));
    }
-   moving.add(rod([0,-.041,-.005],[0,-rimRadius+.011,-.011],metal?.044:.052,.033,metal?mats.metal:mats.leather));
+   if(outer==='cut-three'){
+     const red=material(0x9d2629,.43,.06);
+     for(const s of [-1,1]){
+       moving.add(rod([s*.041,-.035,-.005],[s*.017,-rimRadius+.013,-.009],.016,.031,mats.metal));
+       moving.add(block(.035,.015,.013,s*.089,.070,.020,red));
+       for(let i=0;i<2;i++)moving.add(block(.021,.012,.016,s*(.079+i*.026),.023,.022,mats.dark));
+     }
+   }else moving.add(rod([0,-.041,-.005],[0,-rimRadius+.011,-.011],metal?.044:.052,.033,metal?mats.metal:mats.leather));
  }
  const center=tube({pos:[0,lowerY*.13,.012],scale:[outer==='four'?.071:.067,.045,outer==='four'?.060:.067],xRot:PI/2},capGeo,mats.leather);
  moving.add(center,block(.075,.019,.016,0,lowerY*.15,.038,mats.lower));
