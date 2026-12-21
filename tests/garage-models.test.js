@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Box3, Vector3 } from 'three';
 import { makeGarageModel,setWheelStyle } from '../src/garage-models.js';
-import { VEHICLES, DEFAULT_VEHICLE_ID } from '../src/vehicles.js';
+import { VEHICLES } from '../src/vehicles.js';
 
-test('the four new models have distinct three-dimensional bodies, wheelbases and topology', () => {
+test('five original car bodies have distinct, batched and bounded geometry', () => {
   const shapeCounts=new Set(),dimensions=new Set(),wheelbases=new Set();
-  for(const {id} of VEHICLES.filter(v=>v.id!==DEFAULT_VEHICLE_ID)){
+  for(const {id} of VEHICLES){
     const model=makeGarageModel(id);
     assert.ok(model.car.isGroup && model.paint.isMeshStandardMaterial);
     assert.equal(model.wheels.length,4);
@@ -14,23 +14,25 @@ test('the four new models have distinct three-dimensional bodies, wheelbases and
     const distances=model.wheels.map(w=>w.hub.position.z);
     const wheelbase=Math.max(...distances)-Math.min(...distances);
     assert.ok(wheelbase>2.3&&wheelbase<3.2);
-    wheelbases.add(wheelbase.toFixed(2));
-    const sizes=new Box3().setFromObject(model.car).getSize(new Vector3()).toArray();
+    wheelbases.add(wheelbase.toFixed(3));
+    const sizes=new Box3().setFromObject(model.car,true).getSize(new Vector3()).toArray();
     assert.ok(sizes[0]>1.5&&sizes[1]>1.2&&sizes[2]>4);
-    dimensions.add(sizes.map(x=>x.toFixed(2)).join(','));
-    let meshCount=0, painted=0;
+    dimensions.add(sizes.map(x=>x.toFixed(3)).join(','));
+    let meshCount=0,painted=0,tris=0;
     model.car.traverse(mesh=>{
-      if(!mesh.isMesh)return;
-      meshCount++;
+      if(!mesh.isMesh)return;meshCount++;
       if(mesh.material===model.paint)painted++;
-      assert.ok(mesh.geometry.attributes.position.count>=3);
+      const vertices=mesh.geometry.attributes.position.count;
+      assert.ok(vertices>=3);
+      tris+=(mesh.geometry.index?.count||vertices)/3;
     });
-    assert.ok(meshCount>50&&painted>=2);
-    shapeCounts.add(meshCount);
+    assert.ok(meshCount<50&&painted>=2);
+    assert.ok(tris>6000&&tris<22000);
+    shapeCounts.add(tris);
   }
-  assert.equal(dimensions.size,4);
-  assert.equal(wheelbases.size,4);
-  assert.equal(shapeCounts.size,4);
+  assert.equal(dimensions.size,5);
+  assert.equal(wheelbases.size,5);
+  assert.equal(shapeCounts.size,5);
 });
 
 test('mesh and split rims have distinct lightweight topology and retain factory objects and tire rotation',()=>{

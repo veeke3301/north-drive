@@ -1,201 +1,451 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {DEFAULT_WHEEL_STYLE,WHEEL_STYLES} from './garage.js';
+import {EXTERIOR_SPECS,tyreRadius} from './exterior-specs.js';
 
 const TAU=Math.PI*2;
 const boxGeo=new T.BoxGeometry(1,1,1);
-const capGeo=new T.CylinderGeometry(1,1,1,24);
+const capGeo=new T.CylinderGeometry(1,1,1,32);
+const unitY=new T.Vector3(0,1,0);
+const m=(color,metalness=0,roughness=.70,glow=0x000000)=>new T.MeshStandardMaterial({color,roughness,metalness,emissive:glow,emissiveIntensity:0});
 const materials={
- tint:new T.MeshStandardMaterial({color:0x233541,metalness:.42,roughness:.24}),
- chrome:new T.MeshStandardMaterial({color:0x9ca9ad,metalness:.78,roughness:.27}),
- trim:new T.MeshStandardMaterial({color:0x212930,metalness:.22,roughness:.63}),
- brake:new T.MeshStandardMaterial({color:0x724344,metalness:.52,roughness:.42}),
- rubber:new T.MeshStandardMaterial({color:0x171c22,roughness:.90}),
- rim:new T.MeshStandardMaterial({color:0x81949e,metalness:.77,roughness:.31}),
- plate:new T.MeshStandardMaterial({color:0xd9d4c7,metalness:.12,roughness:.52}),
+ tint:m(0x26373e,.30,.32), blackGlass:m(0x19282e,.34,.29),
+ chrome:m(0xa6b1b1,.76,.25), trim:m(0x23282a,.19,.63), gasket:m(0x181b1c,.06,.74),
+ brake:m(0x8b3836,.43,.44), rubber:m(0x15191b,.01,.90), well:m(0x22282a,.012,.81),
+ rim:m(0x9ca5a8,.76,.32), smoked:m(0x66808d,.65,.38),
+ plate:m(0xc9cbc5,.14,.56), depth:m(0x485155,.49,.59),
 };
-const config={
+const style={
+ e34:{
+ shoulder:.085,relief:.018,body:[
+ [-.50,.898,.329,.842],[-.475,.956,.266,.853],[-.427,.991,.212,.862],[-.305,.999,.193,.873],[-.193,1,.199,.913],[-.05,.988,.193,.926],[.19,.993,.197,.942],[.313,1,.197,.951],[.432,.966,.244,.911],[.483,.939,.308,.864],[.50,.912,.349,.825]],
+ glass:[[-.225,.94,.892],[-.090,.737,1.365],[.014,.732,1.382],[.125,.712,1.380],[.223,.686,1.353],[.350,.936,.955]],frontDoor:-.191,pillar:.049,backDoor:.286,bumper:'classic',rim:'basket',dish:.042,
+ },
  priora:{
-   l:4.34,w:1.68,r:.294,axle:1.246,stance:.744,rim:.167,spokes:6,
-   profile:[[ -.50,.87,.55,.497],[-.44,.95,.20,.662],[-.33,.99,.16,.753],[-.17,1,.16,.815],[.13,1,.17,.86],[.31,.99,.21,.854],[.45,.92,.27,.790],[.50,.85,.39,.721]],
-   greenhouse:[[-.245,.73,.789],[-.101,.675,1.353],[.076,.65,1.396],[.224,.59,1.285],[.342,.72,.825]],
-   nose:'swept',rear:'point',grill:'slot',
+ shoulder:.096,relief:.011,body:[
+ [-.5,.852,.316,.823],[-.474,.919,.269,.823],[-.419,.984,.209,.835],[-.31,1,.168,.835],[-.194,.997,.183,.893],[-.067,.986,.179,.898],[.143,1,.182,.913],[.297,.984,.193,.939],[.416,.943,.223,.907],[.48,.904,.278,.840],[.50,.876,.318,.807]],
+ glass:[[-.248,.91,.856],[-.095,.750,1.392],[.025,.734,1.411],[.141,.694,1.392],[.222,.659,1.329],[.365,.874,.933]],frontDoor:-.229,pillar:.047,backDoor:.326,bumper:'small',rim:'six',dish:.029,
  },
  f90:{
-   l:4.97,w:1.90,r:.354,axle:1.482,stance:.870,rim:.249,spokes:10,
-   profile:[[-.50,.91,.36,.606],[-.459,.98,.17,.708],[-.385,1,.15,.817],[-.21,1,.17,.887],[.11,.98,.17,.918],[.31,1,.16,.907],[.45,.99,.20,.880],[.50,.90,.38,.790]],
-   greenhouse:[[-.238,.79,.86],[-.095,.69,1.382],[.07,.69,1.403],[.191,.61,1.318],[.315,.73,.89]],
-   nose:'blade',rear:'wide',grill:'twin',
+ shoulder:.124,relief:.008,body:[
+ [-.50,.869,.287,.846],[-.475,.937,.232,.851],[-.425,.992,.169,.866],[-.329,1,.150,.876],[-.205,.991,.168,.936],[-.039,.978,.172,.962],[.134,.982,.173,.970],[.302,1,.162,.972],[.423,.971,.191,.925],[.483,.925,.274,.856],[.50,.890,.344,.833]],
+ glass:[[-.245,.924,.919],[-.111,.754,1.421],[.027,.743,1.466],[.143,.717,1.456],[.230,.654,1.376],[.350,.865,.953]],frontDoor:-.219,pillar:.045,backDoor:.304,bumper:'wide',rim:'split',dish:.026,
  },
  jzx100:{
-   l:4.71,w:1.76,r:.322,axle:1.365,stance:.789,rim:.206,spokes:5,
-   profile:[[-.50,.91,.35,.684],[-.457,.97,.18,.742],[-.337,1,.17,.796],[-.21,1,.18,.864],[.16,1,.17,.883],[.306,.99,.18,.873],[.457,.97,.21,.835],[.50,.91,.34,.752]],
-   greenhouse:[[-.241,.75,.832],[-.109,.68,1.331],[.091,.63,1.354],[.207,.55,1.279],[.318,.73,.869]],
-   nose:'square',rear:'bar',grill:'bar',
+ shoulder:.089,relief:.019,body:[
+ [-.50,.908,.333,.803],[-.472,.947,.264,.814],[-.411,.996,.188,.828],[-.292,1,.160,.855],[-.202,.976,.167,.889],[-.052,.981,.172,.899],[.127,.985,.171,.915],[.287,1,.168,.931],[.423,.969,.222,.898],[.479,.938,.292,.836],[.50,.903,.330,.793]],
+ glass:[[-.233,.911,.865],[-.101,.739,1.377],[.029,.727,1.392],[.144,.688,1.382],[.227,.646,1.325],[.342,.880,.921]],frontDoor:-.198,pillar:.037,backDoor:.306,bumper:'japan',rim:'five',dish:.036,
  },
  w212:{
-   l:4.88,w:1.875,r:.341,axle:1.425,stance:.854,rim:.228,spokes:7,
-   profile:[[-.50,.90,.35,.723],[-.454,.99,.17,.791],[-.38,1,.15,.833],[-.21,.99,.18,.900],[.13,1,.17,.946],[.31,1,.17,.933],[.46,.98,.24,.894],[.50,.92,.385,.817]],
-   greenhouse:[[-.248,.80,.879],[-.118,.71,1.420],[.085,.69,1.429],[.184,.63,1.342],[.317,.76,.922]],
-   nose:'hook',rear:'sweep',grill:'cross',
+ shoulder:.112,relief:.012,body:[
+ [-.50,.884,.304,.863],[-.473,.950,.251,.872],[-.419,.998,.188,.878],[-.31,1,.165,.884],[-.209,.984,.182,.933],[-.050,.981,.186,.958],[.150,.986,.179,.973],[.302,1,.172,.980],[.419,.980,.208,.925],[.482,.927,.297,.862],[.50,.896,.339,.840]],
+ glass:[[-.248,.928,.901],[-.111,.752,1.422],[.025,.748,1.457],[.131,.714,1.447],[.216,.661,1.391],[.328,.894,.966]],frontDoor:-.216,pillar:.041,backDoor:.299,bumper:'amg',rim:'multispoke',dish:.030,
  },
 };
-function m(color,metalness=0,roughness=.70,glow=0x000000) {
- return new T.MeshStandardMaterial({color,roughness,metalness,emissive:glow,emissiveIntensity:0});
+const clip=(x,a,b)=>Math.max(a,Math.min(b,x));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const easing=x=>clip(x,0,1)**2*(3-2*clip(x,0,1));
+function mesh(g,mat,x=0,y=0,z=0){const v=new T.Mesh(g,mat);v.position.set(x,y,z);return v;}
+function block(w,h,l,x,y,z,mat){const o=mesh(boxGeo,mat,x,y,z);o.scale.set(w,h,l);return o;}
+function shell(p,indices,mat,name=''){
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));
+ g.setIndex(indices);g.computeVertexNormals();
+ const a=mesh(g,mat);a.name=name;a.castShadow=true;a.receiveShadow=true;return a;
 }
-function mesh(g,mat,x=0,y=0,z=0){
- const o=new T.Mesh(g,mat);o.position.set(x,y,z);return o;
+function makeRod(a,b,w,h,mat){
+ const p=new T.Vector3(...a),d=new T.Vector3(...b).sub(p);
+ const o=block(w,d.length(),h,0,0,0,mat);
+ o.quaternion.setFromUnitVectors(unitY,d.clone().normalize());o.position.copy(p.addScaledVector(d,.5));return o;
 }
-function block(w,h,l,x,y,z,mat) {
- const o=mesh(boxGeo,mat,x,y,z);o.scale.set(w,h,l);return o;
-}
-function shell(pos,idx,mat){
- const g=new T.BufferGeometry();
- g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
- g.setIndex(idx);g.computeVertexNormals();
- const a=mesh(g,mat);a.castShadow=true;a.receiveShadow=true;return a;
-}
-function loft(c,mat){
- const pos=[],idx=[],n=12,w=c.w*.5;
- for(const [z,wi,low,top] of c.profile){
-   const x=w*wi, pan=top-low;
-   for(const [ux,h] of [[-.83,0],[-.96,.14],[-1,.30],[-.998,.69],[-.94,.92],[-.79,1],[.79,1],[.94,.92],[.998,.69],[1,.30],[.96,.14],[.83,0]])
-     pos.push(x*ux,low+h*pan,z*c.l);
- }
- for(let r=1;r<c.profile.length;r++)for(let j=0;j<n;j++){
-   const k=(r-1)*n+j,a=(r-1)*n+(j+1)%n;idx.push(k,a+n,a,k,k+n,a+n);
- }
- for(let j=1;j<n-1;j++){
-   const e=(c.profile.length-1)*n;idx.push(0,j,j+1,e,e+j+1,e+j);
- }
- return shell(pos,idx,mat);
-}
-function glazing(c,paint){
- const baseX=c.w*.5, pos=[],idx=[];
- for(const [z,s,y] of c.greenhouse){
-   const x=baseX*s;
-   pos.push(-x*.70,y,z*c.l,-x,y-.075,z*c.l,x,y-.075,z*c.l,x*.70,y,z*c.l);
- }
- for(let r=1;r<c.greenhouse.length;r++)for(let j=0;j<4;j++){
-   const k=(r-1)*4+j,a=(r-1)*4+(j+1)%4;idx.push(k,a+4,a,k,k+4,a+4);
- }
+function linePath(path,width,height,mat){
  const g=new T.Group();
- const cabin=materials.tint.clone();cabin.side=T.DoubleSide;
- g.add(shell(pos,idx,cabin));
- const topA=c.greenhouse[1],topB=c.greenhouse[3],topMid=c.greenhouse[2];
- const roof=new T.Group();
- const roofPos=[],roofIdx=[];
- [topA,topMid,topB].forEach(([z,s,y],j)=>{
-   const w=s*baseX;
-   roofPos.push(-w*.98,y-.013,z*c.l,-w*.58,y+.03,z*c.l,w*.58,y+.03,z*c.l,w*.98,y-.013,z*c.l);
-   if(j)for(let k=0;k<3;k++){const a=(j-1)*4+k;roofIdx.push(a,a+1,a+5,a,a+5,a+4);}
- });
- const roofMesh=shell(roofPos,roofIdx,paint);roof.add(roofMesh);g.add(roof);
- for(const side of [-1,1]){
-   const b=topMid;
-   const BZ=topMid[0]-.032;
-   const bz=BZ*c.l;const baseLineY=c.profile[4][3]-.006;
-   const pillar=block(.051,b[2]-baseLineY-.027,.066,b[1]*baseX*side+.040*side,(b[2]+baseLineY)*.50-.029,bz,materials.trim);
-   pillar.rotation.z=-side*.22;g.add(pillar);
-   const coat=block(.057,.053,.245,baseX*side*.993,baseLineY-.07,topA[0]*c.l-.10,paint);
-   coat.scale.z*=1.03;coat.rotation.y=side*.19;g.add(coat);
-   const mirror=block(.175,.09,.16,baseX*side*1.093,baseLineY+.045,topA[0]*c.l-.09,paint);
-   mirror.rotation.y=-side*.14;g.add(mirror);
-   const mirrorFace=block(.124,.064,.013,baseX*side*1.130,baseLineY+.044,topA[0]*c.l-.009,materials.chrome);
-   mirrorFace.rotation.y=-side*.14;g.add(mirrorFace);
-   for(const z of [-.045,.148]){
-     const handle=block(.024,.024,.135,baseX*side*.997,baseLineY-.104,z*c.l,materials.chrome);
-     const seam=block(.018,.28,.009,baseX*side*.999,baseLineY-.273,(z+.017)*c.l,materials.trim);g.add(handle,seam);
-   }
-   const rocker=block(.042,.07,c.l*.60,baseX*side*.94,.209,.035,materials.trim);g.add(rocker);
- }
+ for(let i=1;i<path.length;i++)g.add(makeRod(path[i-1],path[i],width,height,mat));
  return g;
 }
-
-function panel(c,shape,direction,mat,side=1,gap=.017){
- const width=c.w*.5, sections=direction<0?c.profile:c.profile.slice().reverse();
- const nearZ=(x,y)=>{
-   let prev=null;
-   for(const [z,w,bottom,top] of sections){
-     const u=x/w, h=u<.79?1:u<.94?1-(u-.79)*.08/.15:u<1?.92-(u-.94)*.23/.06:.69;
-     const clearance=Math.min((w-x)*2.1,bottom+(top-bottom)*h-y);
-     if(clearance>=0){
-       if(!prev)return z*c.l;
-       const t=-prev.clearance/(clearance-prev.clearance);
-       return (prev.z+(z-prev.z)*Math.max(0,Math.min(1,t)))*c.l;
-     }
-     prev={z,clearance};
-   }
-   return sections[Math.min(2,sections.length-1)][0]*c.l;
- };
- const pos=[],idx=[], n=shape.length;
- const project=([vx,y])=>{const x=vx*.976;return [side*x*width,y,nearZ(x,y)+direction*gap];};
- const [cx,cy]=shape.reduce((a,[x,y])=>[a[0]+x/n,a[1]+y/n],[0,0]);
- pos.push(...project([cx,cy]));
- for(let i=0;i<n;i++){
-   pos.push(...project(shape[i]), ...project([(shape[i][0]+shape[(i+1)%n][0])*.5,(shape[i][1]+shape[(i+1)%n][1])*.5]));
- }
- for(let i=0;i<n*2;i++)idx.push(0,i+1,(i+1)%(n*2)+1);
- if(mat.side!==T.DoubleSide)mat.side=T.DoubleSide;
- return shell(pos,idx,mat);
+function pack(parts,name=''){
+ const group=new T.Group(),buckets=new Map();group.name=name;
+ const scene=new T.Group();scene.add(...parts);scene.updateMatrixWorld(true);
+ scene.traverse(o=>{
+   if(!o.isMesh)return;
+   const tmp=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();
+   tmp.applyMatrix4(o.matrixWorld);if(!o.material.map)tmp.deleteAttribute('uv');
+   const b=buckets.get(o.material)||[];
+   b.push(tmp);buckets.set(o.material,b);
+ });
+ for(const [m,g] of buckets){const geometry=mergeGeometries(g,false);for(const a of g)a.dispose();
+   if(geometry){const o=mesh(geometry,m);o.castShadow=true;o.receiveShadow=true;group.add(o);}}
+ return group;
 }
-const optics={
- swept:[[.39,.632],[.94,.749],[.98,.668],[.84,.591],[.454,.596]],
- blade:[[.48,.746],[.99,.790],[.96,.683],[.64,.681],[.53,.702]],
- square:[[.42,.746],[.98,.750],[.97,.645],[.49,.648]],
- hook:[[.39,.742],[.916,.814],[.984,.752],[.93,.672],[.678,.679],[.535,.703]],
-};
-const rears={
- point:[[.45,.749],[.97,.806],[.99,.727],[.75,.654],[.49,.688]],
- wide:[[.37,.803],[.99,.837],[.985,.735],[.55,.724]],
- bar:[[.31,.791],[.96,.816],[.98,.727],[.33,.712]],
- sweep:[[.46,.800],[.94,.852],[.99,.759],[.81,.673],[.54,.689]],
-};
-function frontAndRear(c,paint){
- const a=new T.Group(),front=m(0xe4e9e9,.22,.33,0xffefd7),rear=m(0xc34147,.23,.31,0xb71419);
- const frontLedger=m(0xe5edec,.19,.25,0xfff0cc),glow=[front,frontLedger];
- const z=-c.l*.5-.007,w=c.w*.5;
- // Optics start in the front plane and wrap gently back to the fenders.
+function profileAt(rows,t){
+ if(t<=rows[0][0])return rows[0].slice(1);
+ if(t>=rows.at(-1)[0])return rows.at(-1).slice(1);
+ let i=1;while(rows[i][0]<t)i++;
+ const a=rows[i-1],b=rows[i],l=rows[i-2]||a,r=rows[i+1]||b,u=(t-a[0])/(b[0]-a[0]);
+ return [1,2,3].map(k=>{
+   const dx=b[0]-a[0],s=(b[k]-a[k])/dx;
+   const ms=(x,y)=>(x*y<=0?0:2*x*y/(x+y));
+   const m0=a===l?s:ms(s,(a[k]-l[k])/(a[0]-l[0])),m1=b===r?s:ms(s,(r[k]-b[k])/(r[0]-b[0]));
+   return (2*u*u*u-3*u*u+1)*a[k]+(u*u*u-2*u*u+u)*dx*m0+(-2*u*u*u+3*u*u)*b[k]+(u*u*u-u*u)*dx*m1;
+ });
+}
+function zAt(c,t){return c.frontZ+(t+.5)*c.length;}
+function tAt(c,z){return (z-c.frontZ)/c.length-.5;}
+function shapeAt(c,z){return profileAt(c.design.body,tAt(c,z));}
+function arches(c,z,low){
+ const f=z<0,ax=(f?-1:1)*c.wheelbase*.5,r=tyreRadius(c.tyres[f?0:1]);
+ const dif=Math.abs(z-ax),arc=r+(c.id==='priora'?.031:.034);
+ const blend=easing((arc+.031-dif)/.044);
+ const rise=Math.sqrt(Math.max(0,arc*arc-dif*dif));
+ return Math.max(low,lerp(low,r+rise+.006,blend));
+}
+function sideAt(c,side,z,y,add=0){
+ const [w,b,t]=shapeAt(c,z),depth=clip((y-b)/(t-b),0,1);
+ const belly=depth<.42?lerp(.915,1,easing(depth/.42)):lerp(1,.964,easing((depth-.91)/.09));
+ return [side*(c.width*.5*w*belly+add),y,z];
+}
+function bodyGeometry(c,paint){
+ const points=[],indices=[];
+ const zSet=new Set(c.design.body.map(p=>zAt(c,p[0])));
+ for(let p=0;p<=98;p++)zSet.add(zAt(c,p/98-.5));
+ for(let d of [-1,1]){
+   const r=tyreRadius(c.tyres[d<0?0:1])+.036,ax=d*c.wheelbase*.5;
+   for(let j=0;j<=32;j++)zSet.add(ax+Math.cos(j*Math.PI/32)*(r+.021));
+ }
+ const zz=[...zSet].sort((a,b)=>a-b),columns=[0,.18,.38,.60,.82,1];
+ // Front and rear center sections are true length, with shoulders curving inward.
+ const swept=(z,u)=>{
+   const a=clip((c.frontZ+.340-z)/.340,0,1),b=clip((z-c.rearZ+.330)/.330,0,1);
+   return z+u**2*(a*.067-b*.052);
+ };
+ const ridge=(top,u,z)=>top-fasciaShoulder(c,z)*Math.pow(Math.abs(u),3.12);
+ const row=(z)=>{const [w,low,top]=shapeAt(c,z);return {z,w:c.width*.5*w,low,top};};
+ for(const sign of [-1,1]){
+   let base=points.length/3,rows=0;
+   for(const z of zz){
+     const x=row(z),b=arches(c,z,x.low), top=ridge(x.top,1,z);
+     for(const a of columns){
+       const y=lerp(b,top,a), p=sideAt(c,sign,z,y);
+       points.push(p[0],y,swept(z,1));
+     }
+     if(rows++)for(let k=1;k<columns.length;k++){
+       const q=base+(rows-1)*columns.length+k,q0=q-columns.length;
+       if(sign===1)indices.push(q0-1,q0,q,q0-1,q,q-1);
+       else indices.push(q0-1,q,q0,q0-1,q-1,q);
+     }
+   }
+ }
+ const across=[-1,-.91,-.76,-.55,-.26,0,.26,.55,.76,.91,1],pTop=points.length/3;
+ for(let i=0;i<zz.length;i++){
+   const z=zz[i],x=row(z);
+   for(let j=0;j<across.length;j++){
+     const u=across[j],y=ridge(x.top,u,z);
+     const xx=Math.abs(u)===1?sideAt(c,Math.sign(u),z,y)[0]:u*x.w*.977;
+     points.push(xx,y,swept(z,Math.abs(u)));
+     if(i&&j){const q=pTop+i*across.length+j,p=q-across.length;indices.push(p-1,q,q-1,p-1,p,q);}
+   }
+ }
+ const o=shell(points,indices,paint,'body-shell');
+ // Reversed-side normals from imported hardware no longer expose invisible rockers.
+ paint.side=T.DoubleSide;
+ const ends=new T.Group();
+ for(const d of [-1,1]){
+   const z=d<0?c.frontZ:c.rearZ,x=row(z),p=[],idx=[];
+   for(let j=0;j<across.length;j++){
+     const u=across[j],y=ridge(x.top,u,z), zz=swept(z,Math.abs(u)),tx=u*x.w*.977;
+     p.push(tx,x.low+.013,zz,tx,y,zz);
+     if(j){const index=(j-1)*2;idx.push(index,index+2,index+3,index,index+3,index+1);}
+   }
+   ends.add(shell(p,idx,paint,'bumper-shell'));
+ }
+ return {o,ends};
+}
+function archesAndSides(c,paint){
+ const g=new T.Group();
  for(const side of [-1,1]){
-   a.add(panel(c,optics[c.nose],-1,front,side,.021));
-   a.add(panel(c,optics[c.nose].map(([x,y])=>[.58+(x-.58)*.76,.705+(y-.705)*.38]),-1,frontLedger,side,.026));
-   a.add(panel(c,rears[c.rear],1,rear,side,.023));
-   const reverse=block(w*.195,.032,.016,w*side*.61,.736,c.l*.5+.024,materials.chrome);
-   a.add(reverse);
-   const inlet=block(w*.47,.11,.022,w*side*.57,.433,z-.008,materials.trim);
-   inlet.rotation.z=-side*.032;
-   a.add(inlet);
-   for(let j=0;j<4;j++)a.add(block(w*.37,.009,.027,w*side*.57,.399+j*.025,z-.029,materials.chrome));
+   for(const end of [-1,1]){
+     const z0=end*c.wheelbase*.5,rad=tyreRadius(c.tyres[end<0?0:1]);
+     const r=rad+(c.id==='priora'?.033:.036);
+     const pts=[],idx=[],lip=[],li=[];
+     for(let j=0;j<=26;j++){
+       const a=.02+j/26*(Math.PI-.04),z=z0+r*Math.cos(a);
+       const y=rad+r*Math.sin(a),pos=sideAt(c,side,z,y,.004);
+       pts.push(...pos,pos[0]-side*.098,y+.020,z);lip.push(...pos,...sideAt(c,side,z,y+.014,.008));
+       if(j){const n=j*2;idx.push(n-2,n-1,n+1,n-2,n+1,n);li.push(n-2,n-1,n+1,n-2,n+1,n);}
+     }
+     g.add(shell(pts,idx,materials.well,'tyre-aperture-return'),shell(lip,li,paint,'body-arch-lip'));
+   }
+   const [start,middle,end]=[c.design.frontDoor,c.design.pillar,c.design.backDoor];
+   const cut=(z,hi=.0,bot=.0)=>{
+     const zz=zAt(c,z),[w,low,top]=shapeAt(c,zz);
+     return [[zz,low+.036+bot],[zz+.011,lerp(low,top,.44)],[zz+.025,top-.058+hi]].map(([x,y])=>sideAt(c,side,x,y,.003));
+   };
+   g.add(linePath(cut(start,.009,.038),.006,.005,materials.gasket),
+     linePath(cut(middle,.012,.003),.006,.005,materials.gasket),
+     linePath(cut(end,.006,.094),.006,.005,materials.gasket));
+   const path=[];for(let i=0;i<=26;i++){const z=zAt(c,-.47+i*.941/26),[,lo,hi]=shapeAt(c,z), y=lerp(lo,hi,c.id==='e34'?.52:.64);
+     if(y>=arches(c,z,lo)+.025)path.push(sideAt(c,side,z,y,c.id==='e34'?.003:.002));else if(path.length>1){g.add(linePath(path.splice(0),.010,.007,c.id==='e34'?materials.trim:paint));}}
+   if(path.length>1)g.add(linePath(path,.010,.007,c.id==='e34'?materials.trim:paint));
+   for(const t of [middle-.041,end-.068]){
+     const z=zAt(c,t),[,lo,hi]=shapeAt(c,z),y=lerp(lo,hi,.83),p=sideAt(c,side,z,y,.014);
+     g.add(block(.027,.027,.125,p[0],y,z,c.id==='f90'||c.id==='priora'?paint:materials.trim));
+   }
+   const mirrorX=side*(c.mirrorWidth*.5-.089), mz=zAt(c,start+.008), my=c.design.glass[0][2]+.112;
+   const base=block(.115,.046,.110,side*(c.width*.5-.023),my-.030,mz,materials.trim);
+   const mirror=block(.178,.104,.161,mirrorX,my,mz+.038,paint);mirror.name='mirror-housing';
+   const glass=block(.135,.070,.009,mirrorX,my+.006,mz+.123,materials.chrome);
+   g.add(base,mirror,glass);
  }
- const centerGrillW=c.grill==='twin'?.67:c.grill==='cross'?.62:c.grill==='bar'?.59:.54;
- const grilleY=c.grill==='slot'?.61:.671;
- a.add(block(w*centerGrillW,.104,.026,0,grilleY,z-.028,materials.trim));
- for(let d=-3;d<=3;d++){
-   if(c.grill==='twin')a.add(block(.015,.083,.012,d*.069,grilleY,z-.049,materials.chrome));
-   else if(d>-3&&d<3)a.add(block(w*centerGrillW*.92,.012,.014,0,grilleY+d*.020,z-.05,materials.chrome));
+ materials.well.side=T.DoubleSide;
+ return g;
+}
+function greenhouse(c,paint){
+ const row=c.design.glass,base=c.width*.5;
+ const [a,b,k,d,e,f]=row, parts=[];
+ const params=[b[0],lerp(b[0],k[0],.48),k[0],d[0],e[0]];
+ const topSide=(t,s)=>{
+   const [w,y]=profileAt(row,t);return [s*w*base,y-.025,zAt(c,t)];
+ };
+ const baseSide=(t,s)=>{
+   const [w,low,y]=shapeAt(c,zAt(c,t));
+   return [s*w*base*.926,y-.027,zAt(c,t)];
+ };
+ // Crown reaches the nominal height; margins are lower with the roof's lateral bow.
+ const pp=[],ix=[],across=[-1,-.77,-.44,0,.44,.77,1];
+ for(let i=0;i<params.length;i++){
+   const t=params[i],[w,y]=profileAt(row,t);
+   for(let j=0;j<across.length;j++){
+     const u=across[j],topY=t===k[0]?c.height:y+.005;
+     pp.push(w*base*u,topY-.025*u*u,zAt(c,t));
+     if(i&&j){const q=i*across.length+j,p=q-across.length;ix.push(p-1,p,q,p-1,q,q-1);}
+   }
  }
- if(c.grill==='twin')a.add(block(.026,.12,.021,0,grilleY,z-.043,paint));
- a.add(block(.33,.096,.018,0,.52,z-.031,materials.plate),block(.34,.094,.018,0,.62,c.l*.50+.022,materials.plate));
- a.add(block(w*1.80,.057,.055,0,.327,z+.032,paint),block(w*1.80,.058,.068,0,.382,c.l*.5-.031,materials.trim));
- return {mesh:a,glow,tail:rear};
+ parts.push(shell(pp,ix,paint,'roof-crown'));
+ for(const [front,outer,upper] of [[true,a,b],[false,f,e]]){
+   const ps=[],is=[];
+   for(let i=0;i<=7;i++){
+     const u=i/7,tn=lerp(outer[0],upper[0],u),w=lerp(outer[1],upper[1],u),y=lerp(outer[2],upper[2]-.007,u);
+     for(let j=0;j<across.length;j++){
+       const x=across[j],bow=(1-x*x)*.022;
+       ps.push(x*w*base,y-x*x*.040,zAt(c,tn)+(front?-bow:bow));
+       if(i&&j){const q=i*across.length+j,r=q-across.length;is.push(r-1,r,q,r-1,q,q-1);}
+     }
+   }
+   parts.push(shell(ps,is,materials.tint,front?'front-windscreen':'rear-windscreen'));
+ }
+ for(let sign of [-1,1]){
+   const w0=a[0]+.018,w1=b[0],w2=c.design.pillar,w3=e[0],w4=f[0]-.028;
+   const lower=(t)=>baseSide(t,sign);
+   function upper(t){
+     if(t<=w1){
+       const u=(t-a[0])/(w1-a[0]);return [sign*base*lerp(a[1],b[1],u),lerp(a[2],b[2]-.039,u),zAt(c,t)];
+     }
+     if(t>=w3){
+       const u=(t-e[0])/(f[0]-e[0]);return [sign*base*lerp(e[1],f[1],u),lerp(e[2]-.032,f[2],u),zAt(c,t)];
+     }
+     return topSide(t,sign);
+   }
+   const sets=[[w0,lerp(w0,w1,.57),w1,lerp(w1,w2,.53),w2-.008],
+      [w2+.008,lerp(w2,w3,.60),w3,lerp(w3,w4,.55),w4]];
+   for(const set of sets){
+     const n=set.length, pos=[],idx=[];
+     for(let j=0;j<n;j++){
+       const t=set[j],lo=lower(t),hi=upper(t);
+       pos.push(...lo,...hi);
+       if(j){const q=j*2;idx.push(q-2,q,q+1,q-2,q+1,q-1);}
+     }
+     parts.push(shell(pos,idx,materials.blackGlass,'side-quarter-shape'));
+     parts.push(linePath(set.map(lower),.018,.014,materials.gasket),linePath(set.map(upper),.018,.016,paint));
+   }
+   parts.push(makeRod(lower(w0),topSide(w1,sign),.046,.029,paint),
+     makeRod(lower(w2),upper(w2),c.id==='priora'?.074:.052,.035,materials.trim),
+     makeRod(upper(w3),lower(w4),c.id==='e34'?.076:.088,.039,paint));
+ }
+ materials.tint.side=materials.blackGlass.side=T.DoubleSide;
+ return new T.Group().add(...parts);
+}
+
+const assemblyLights={
+ priora:{
+  front:[[.39,.718],[.84,.821],[.985,.836],[.991,.777],[.904,.708],[.764,.663],[.468,.659]],
+  drl:[[.433,.692],[.868,.754],[.924,.761],[.883,.715],[.734,.681],[.479,.666]],
+  tail:[[.44,.855],[.751,.903],[.959,.913],[.986,.843],[.945,.755],[.709,.741],[.468,.795]],
+ },
+ f90:{
+  front:[[.475,.797],[.723,.830],[.985,.880],[.997,.841],[.969,.794],[.706,.745],[.519,.748]],
+  drl:[[.503,.785],[.589,.766],[.669,.770],[.704,.788],[.696,.798],[.596,.786],[.520,.793]],
+  tail:[[.316,.867],[.631,.885],[.956,.917],[.986,.876],[.957,.814],[.606,.800],[.337,.811]],
+ },
+ jzx100:{
+  front:[[.366,.761],[.672,.787],[.990,.825],[.992,.769],[.953,.707],[.410,.705]],
+  drl:[[.413,.761],[.897,.795],[.917,.740],[.887,.722],[.429,.722]],
+  tail:[[.275,.838],[.612,.856],[.957,.875],[.989,.827],[.955,.765],[.311,.753]],
+ },
+ w212:{
+  front:[[.437,.804],[.691,.844],[.978,.889],[.995,.852],[.947,.790],[.768,.763],[.482,.757]],
+  drl:[[.471,.801],[.598,.787],[.789,.803],[.946,.855],[.963,.851],[.917,.818],[.796,.786],[.508,.774]],
+  tail:[[.368,.879],[.778,.913],[.970,.915],[.991,.871],[.930,.804],[.625,.786],[.392,.817]],
+ },
+};
+function fasciaShoulder(c,z){
+ const distance=Math.min(z-c.frontZ,c.rearZ-z);
+ return c.design.shoulder*(.28+.72*easing(distance/.47));
+}
+function facePt(c,frac,y,dir,layer=.010){
+ const front=dir<0,z=front?c.frontZ:c.rearZ;
+ const row=front?c.design.body[0]:c.design.body.at(-1),u=clip(frac,-.998,.998);
+ const bodyWidth=c.width*.5*row[1];
+ // The skin's farthest front/rear point is in the center. All lights lie on
+ // the same mildly swept face, so drawing a taller lens cannot jump onto the hood.
+ const px=u*bodyWidth*.967;
+ const top=row[3]-fasciaShoulder(c,z)*Math.abs(u)**3.12;
+ const py=clip(y,row[2]+.017,top-.004);
+ return [px,py,clip(z+(front?.067:-.052)*u*u+(front?-layer:layer),c.frontZ+.0005,c.rearZ-.0005)];
+}
+function facade(c,shape,dir,mat,side=1,gap=.008){
+ const geometry=[],idx=[],n=shape.length;
+ const project=([frac,y])=>facePt(c,frac*side,y,dir,gap);
+ const center=shape.reduce((a,[x,y])=>[a[0]+x/n,a[1]+y/n],[0,0]);geometry.push(...project(center));
+ for(let j=0;j<n;j++){
+   const a=shape[j],b=shape[(j+1)%n];
+   geometry.push(...project(a),...project([lerp(a[0],b[0],.5),lerp(a[1],b[1],.5)]));
+ }
+ for(let j=0;j<n*2;j++)idx.push(0,j+1,(j+1)%(n*2)+1);
+ mat.side=T.DoubleSide;mat.polygonOffset=true;mat.polygonOffsetFactor=-1;mat.polygonOffsetUnits=-1;
+ return shell(geometry,idx,mat,'skin-bound-fascia');
+}
+const lens=(base,emit)=>m(base,.29,.26,emit);
+function ellipse(cx,cy,rx,ry,n=25){
+ return Array.from({length:n},(_,i)=>{const a=i*TAU/n;return [cx+rx*Math.cos(a),cy+ry*Math.sin(a)];});
+}
+function fascia(c,paint){
+ const items=[],w=c.width*.5;
+ const frosted=lens(0xb4bdba,0xffefcf), dRL=lens(c.id==='e34'?0xe9ddd0:0xc2d7d9,c.id==='e34'?0xffd0a6:0xe9f9ff);
+ const red=lens(0xa32a33,0xea1728),amber=lens(0xba692d,0xc0580a);
+ const edge=(x,y,dir,layer=.014)=>facePt(c,x,y,dir,layer);
+ const roundRect=(x,y,r,s)=>[[x-r*.93,y-s],[x+r*.86,y-s],[x+r,y-s*.65],[x+r,y+s*.68],[x+r*.85,y+s],[x-r*.9,y+s],[x-r,y+s*.60],[x-r,y-s*.54]];
+ const bands={
+  e34:{gg:.709,grR:.119,grY:.078,lower:.402,side:.590,sideY:.391,r:.251,rr:.049,rearY:.592},
+  priora:{gg:.620,grR:.284,grY:.060,lower:.416,side:.668,sideY:.417,r:.190,rr:.060,rearY:.613},
+  f90:{gg:.705,grR:.194,grY:.062,lower:.436,side:.692,sideY:.430,r:.237,rr:.090,rearY:.613},
+  jzx100:{gg:.698,grR:.326,grY:.054,lower:.415,side:.697,sideY:.430,r:.184,rr:.054,rearY:.653},
+  w212:{gg:.705,grR:.353,grY:.082,lower:.393,side:.723,sideY:.407,r:.223,rr:.075,rearY:.639},
+ }[c.id];
+ for(const d of [-1,1]){
+   if(c.id==='e34'){
+     items.push(facade(c,roundRect(.670,.755,.312,.067),-1,materials.trim,d));
+     for(const cx of [.515,.736]){
+       items.push(facade(c,ellipse(cx,.755,.099,.063),-1,materials.chrome,d,.013),
+         facade(c,ellipse(cx,.755,.082,.054),-1,frosted,d,.015),
+         facade(c,ellipse(cx,.755,cx>.6?.060:.041,cx>.6?.047:.037),-1,dRL,d,.023));
+     }
+     items.push(facade(c,roundRect(.929,.750,.039,.037),-1,amber,d,.013));
+     items.push(facade(c,roundRect(.684,.747,.260,.064),1,red,d,.014),
+       facade(c,roundRect(.736,.771,.160,.017),1,amber,d,.018));
+   }else{
+     const lamp=assemblyLights[c.id];
+     const backing=c.id==='jzx100'?materials.chrome:materials.trim;
+     items.push(facade(c,lamp.front,-1,backing,d),facade(c,lamp.drl,-1,c.id==='jzx100'?frosted:dRL,d,.021),
+       facade(c,lamp.tail,1,red,d,.014));
+     if(c.id==='f90'){
+       items.push(facade(c,[[.711,.805],[.818,.802],[.931,.824],[.968,.845],[.940,.849],[.832,.827],[.730,.826]],-1,dRL,d,.024));
+       items.push(facade(c,[[.379,.853],[.628,.860],[.933,.881],[.953,.864],[.673,.835],[.405,.834]],1,red,d,.023));
+     }
+     if(c.id==='priora'||c.id==='jzx100'){
+       items.push(facade(c,c.id==='priora'?[[.861,.791],[.982,.830],[.972,.775],[.889,.754]]:roundRect(.951,.766,.032,.029),-1,amber,d,.023));
+     }
+     const rearClear=c.id==='jzx100'?roundRect(.475,.805,.151,.018):roundRect(.707,.832,.171,.016);
+     items.push(facade(c,rearClear,1,materials.chrome,d,.024));
+   }
+   const side=roundRect(bands.side,bands.sideY,bands.r,bands.rr);
+   items.push(facade(c,side,-1,materials.gasket,d,.012));
+   for(let j=0;j<(c.id==='e34'?2:3);j++){
+     const y=bands.sideY-bands.rr*.53+j*bands.rr*.53;
+     items.push(linePath([edge((bands.side-bands.r*.83)*d,y,-1,.020),
+       edge(bands.side*d,y,-1,.020),edge((bands.side+bands.r*.79)*d,y,-1,.021)],.012,.013,materials.depth));
+   }
+   if(c.id==='e34'||c.id==='f90'){
+     const x=c.id==='e34'?.158:.228;
+     items.push(facade(c,roundRect(x,bands.gg,bands.grR,bands.grY),-1,materials.chrome,d,.011),
+       facade(c,roundRect(x,bands.gg,bands.grR*.84,bands.grY*.84),-1,materials.gasket,d,.017));
+     for(let j=-2;j<=2;j++){
+       const zc=(x+j*bands.grR*.30)*d;
+       items.push(makeRod(edge(zc,bands.gg-bands.grY*.69,-1,.025),edge(zc,bands.gg+bands.grY*.71,-1,.025),.012,.009,materials.depth));
+     }
+   }
+   const outlets=c.id==='f90'||c.id==='w212'?2:1;
+   for(let j=0;j<outlets;j++){
+     const xx=(c.id==='jzx100'?0.70:(outlets===2?.75:.62))+j*.099;
+     if(c.id==='priora'&&d>0)continue;
+     items.push(facade(c,roundRect(xx,c.id==='e34'?.367:.391,.049,.026),1,materials.chrome,d,.010),
+       facade(c,roundRect(xx,c.id==='e34'?.367:.391,.036,.018),1,materials.gasket,d,.020));
+   }
+ }
+ if(c.id!=='e34'&&c.id!=='f90'){
+   items.push(facade(c,roundRect(0,bands.gg,bands.grR,bands.grY),-1,materials.trim,1,.012));
+   for(let j=-1;j<=1;j++){
+     const y=bands.gg+j*bands.grY*.48;
+     items.push(linePath([edge(-bands.grR*.89,y,-1,.019),edge(0,y,-1,.019),edge(bands.grR*.89,y,-1,.019)],c.id==='w212'?.016:.011,.006,materials.chrome));
+   }
+ }
+ items.push(facade(c,roundRect(0,bands.lower,.342,.050),-1,materials.trim,1,.012),
+   facade(c,roundRect(0,bands.rearY,.196,.040),1,materials.plate,1,.012),
+   facade(c,roundRect(0,c.id==='e34'?.526:.570,.189,.041),-1,materials.plate,1,.012));
+ if(c.id==='jzx100'){
+   items.push(facade(c,roundRect(0,.808,.333,.032),1,red,1,.012));
+ } 
+ if(c.id==='f90'||c.id==='w212'){
+   items.push(facade(c,roundRect(0,.354,.572,.025),1,materials.gasket,1,.014));
+ }
+ return {items,glow:[frosted,dRL],tail:red};
+}
+
+const tyreGeos=new Map();
+function wheelTyre(radius,width){
+ const id=radius+':'+width;
+ if(!tyreGeos.has(id)){
+   const items=[[.75,-.51],[.87,-.51],[.947,-.475],[.984,-.39],[1,-.24],[1,.24],[.984,.39],[.947,.475],[.87,.51],[.75,.51],[.75,-.51]];
+   tyreGeos.set(id,new T.LatheGeometry(items.map(([r,a])=>new T.Vector2(radius*r,width*a)),40));
+ }
+ return tyreGeos.get(id);
 }
 function wheels(c){
  const g=new T.Group(),out=[];
- const tread=new T.CylinderGeometry(c.r,c.r,.211,29);
- for(const side of [-1,1])for(const z of [-c.axle,c.axle]){
-   const hub=new T.Group(),tire=new T.Group();hub.position.set(side*c.stance,c.r,z);tire.rotation.z=Math.PI*.5;
-   const tyre=mesh(tread,materials.rubber);tyre.castShadow=true;tire.add(tyre);
-   const faceOffset=-side*.117;
-   let a=mesh(capGeo,materials.rim,0,faceOffset,0);a.scale.set(c.rim,.036,c.rim);tire.add(a);
-   a=mesh(capGeo,materials.trim,0,faceOffset-side*.025,0);a.scale.set(c.rim*.825,.008,c.rim*.825);tire.add(a);
-   a=mesh(capGeo,materials.chrome,0,faceOffset-side*.053,0);a.scale.set(c.rim*.265,.021,c.rim*.265);tire.add(a);
-   const caliper=block(c.rim*.28,.029,c.rim*.51,c.rim*.58,faceOffset-side*.025,0,materials.brake);tire.add(caliper);
-   for(let i=0;i<c.spokes;i++){
-     const rad=i*TAU/c.spokes, q=c.rim*.567;
-     const spoke=block(c.rim*(c.spokes<=6?.26:.17),.014,c.rim*.70,Math.sin(rad)*q,faceOffset-side*.058,Math.cos(rad)*q,materials.rim);
-     spoke.rotation.y=rad;tire.add(spoke);
+ const kind=c.design.rim,spokes={basket:10,six:6,split:5,five:5,multispoke:9}[kind];
+ for(const side of [-1,1])for(const front of [true,false]){
+   const tyreSpec=c.tyres[front?0:1],radius=tyreRadius(tyreSpec),width=tyreSpec[0]/1000;
+   const rad=tyreSpec[2]*.0254*.5,track=front?c.frontTrack:c.rearTrack;
+   const z=(front?-1:1)*c.wheelbase*.5;
+   const hub=new T.Group(),tire=new T.Group();hub.position.set(side*track*.5,radius,z);tire.rotation.z=Math.PI*.5;
+   const a=mesh(wheelTyre(radius,width),materials.rubber);a.castShadow=true;tire.add(a);
+   const end=-side*(width*.498-.007),dish=c.design.dish;
+   const rimParts=[],style=c.id==='e34'?materials.rim:c.id==='jzx100'?materials.chrome:materials.rim;
+   const lip=mesh(new T.LatheGeometry([new T.Vector2(rad*.93,end-side*.012),new T.Vector2(rad,end-side*.012),
+     new T.Vector2(rad,end+side*.015),new T.Vector2(rad*.929,end+side*.025)],36),materials.chrome);
+   rimParts.push(lip);
+   const backing=mesh(capGeo,materials.trim,0,end+side*dish,0);backing.scale.set(rad*.957,.022,rad*.957);rimParts.push(backing);
+   const rotor=mesh(new T.RingGeometry(rad*.32,rad*.76,35),materials.depth,0,end+side*dish*.75,0);rotor.rotation.x=side<0?-Math.PI*.5:Math.PI*.5;rimParts.push(rotor);
+   rimParts.push(block(rad*.20,.025,rad*.44,rad*.63,end+side*dish*.57,0,materials.brake));
+   for(let i=0;i<spokes;i++){
+     const a=i*TAU/spokes;
+     const radAt=(r,angle,y)=>[Math.sin(angle)*r,y,Math.cos(angle)*r];
+     if(kind==='split'||kind==='basket'){
+       const mid=radAt(rad*.47,a,end+side*dish*.23);
+       rimParts.push(makeRod(radAt(rad*.22,a,end),mid,rad*.105,.015,style),
+         makeRod(mid,radAt(rad*.909,a+.14,end+side*.008),rad*.072,.014,style),
+         makeRod(mid,radAt(rad*.909,a-.14,end+side*.008),rad*.072,.014,style));
+     }else{
+       const a0=radAt(rad*.23,a,end), b=radAt(rad*.92,a+(.05*side),end+side*.005);
+       rimParts.push(makeRod(a0,b,rad*(kind==='five'?.21:kind==='six'?.15:.102),.016,style));
+     }
    }
-   hub.add(tire);g.add(hub);out.push({hub,tire,front:z<0,angle:0,rimRadius:c.rim,faceOffset});
+   const cap=mesh(capGeo,style,0,end-side*.009,0);cap.scale.set(rad*.238,.021,rad*.238);rimParts.push(cap);
+   for(let j=0;j<5;j++){
+     const a=j*TAU/5;
+     const bolt=mesh(capGeo,materials.depth,Math.cos(a)*rad*.172,end-side*.023,Math.sin(a)*rad*.172);
+     bolt.scale.set(.008,.010,.008);rimParts.push(bolt);
+   }
+   tire.add(pack(rimParts,'factory-rim'));
+   hub.add(tire);g.add(hub);out.push({hub,tire,front,angle:0,rimRadius:rad,faceOffset:end,tyreRadius:radius});
  }
  return {mesh:g,wheels:out};
 }
@@ -266,9 +516,27 @@ export function setWheelStyle(wheel,choice=DEFAULT_WHEEL_STYLE){
  return style;
 }
 export function makeGarageModel(id) {
- const c=config[id];
- if(!c)throw new RangeError('Unknown vehicle geometry');
- const car=new T.Group(), paint=m(0xa6a6a6,.51,.28),roll=wheels(c),ends=frontAndRear(c,paint);
- car.add(loft(c,paint),glazing(c,paint),ends.mesh,roll.mesh);
- return {car,wheels:roll.wheels,paint,lamps:ends.glow,tail:ends.tail,lightX:c.w*.36,lightY:.72,lightZ:-c.l*.5};
+ const spec=EXTERIOR_SPECS[id];
+ if(!spec)throw new RangeError('Unknown vehicle geometry');
+ const c={...spec,design:style[id]};
+ const car=new T.Group(), paint=m(0xa6a6a6,.48,.30), roll=wheels(c), front=fascia(c,paint);
+ const {o,ends}=bodyGeometry(c,paint);
+ const greenhouseMesh=greenhouse(c,paint);
+ const details=archesAndSides(c,paint);
+ const body=pack([o,ends,greenhouseMesh],'dimensioned-shell');
+ const shellBounds=new T.Box3().setFromObject(body,true);
+ const shellSize=shellBounds.getSize(new T.Vector3());
+ const trim=pack([details,...front.items],'trim-details');
+ trim.traverse(a=>{
+   if(!a.isMesh)return;
+   const p=a.geometry.getAttribute('position');
+   for(let j=0;j<p.count;j++)p.setZ(j,clip(p.getZ(j),c.frontZ+.0003,c.rearZ-.0003));
+   a.geometry.computeVertexNormals();
+ });
+ car.add(body,trim,roll.mesh);car.name=id+'-exterior';
+ const dimensions={length:shellSize.z,width:shellSize.x,height:shellBounds.max.y,
+   wheelbase:(roll.wheels[1].hub.position.z-roll.wheels[0].hub.position.z),
+   frontTrack:Math.abs(roll.wheels[2].hub.position.x-roll.wheels[0].hub.position.x),
+   rearTrack:Math.abs(roll.wheels[3].hub.position.x-roll.wheels[1].hub.position.x)};
+ return {car,wheels:roll.wheels,paint,lamps:front.glow,tail:front.tail,spec,dimensions,lightX:c.width*.36,lightY:.747,lightZ:c.frontZ};
 }

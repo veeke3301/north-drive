@@ -58,16 +58,22 @@ test('AWD uses both axles on ice, while vehicle torque and transmission distingu
   assert.ok(drySpeed.jzx100 > drySpeed.e34 && drySpeed.e34 > drySpeed.priora);
 });
 
-test('the default E34 matches Stage 3 over snow, ice, steering and braking',()=>{
-  const c=createCar();
-  for(let i=0;i<2400;i++){
-    const u={throttle:i<1850?.86:0,brake:i>1930?.52:0,
-      steer:i>360&&i<1700?.36*Math.sin(i/90):0,handbrake:i>1100&&i<1180};
-    stepCar(c,u,step,{...dry,grip:i<800?.79:i<1500?.41:.28,curve:.002*Math.sin(i/200),
-      slope:.06*Math.sin(i/231),grade:.012*Math.cos(i/176)});
+test('default E34 preserves 0.4.1 straight acceleration and braking across all three surfaces',()=>{
+  // The earlier Stage 3 cornering golden is superseded by stability.test.js.
+  // These values were measured on the exact released 0.4.1 with zero steer.
+  for(const [surface,grip,meters,kph] of [
+    ['asphalt',.79,267.11176170885096,27.83549427113542],
+    ['snow',.43,160.09319922279673,21.095374187840562],
+    ['ice',.28,100.34217886726026,12.613998569577857],
+  ]){
+    const c=createCar();
+    for(let i=0;i<1800;i++){
+      const u=i<1200?{throttle:.86}:i<1600?{brake:1}:{throttle:0};
+      stepCar(c,u,step,{...dry,width:200,grip,surface});
+    }
+    assert.ok(Math.abs(c.s-meters)<1e-8,surface+' position');
+    assert.ok(Math.abs(c.speed-kph)<1e-8,surface+' speed');
+    assert.equal(c.yaw,0);
+    assert.equal(c.vy,0);
   }
-  // Snapshot derived from the exact published Stage 3 vehicle simulation.
-  assert.ok(Math.abs(c.s-34.88768715413373)<1e-8);
-  assert.ok(Math.abs(c.offset-(-9.795935553949118))<1e-8);
-  assert.ok(Math.abs(c.yaw-(-2.1312755779435744))<1e-8);
 });

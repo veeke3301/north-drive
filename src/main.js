@@ -35,7 +35,7 @@ const garageIds=['garage-panel','garage-orbit','garage-back','garage-zoom-in','g
 const g=Object.fromEntries(garageIds.map(id=>[id,by(id)]));
 const orbit=g['garage-orbit'],driveLabel={RWD:'Задний',FWD:'Передний',AWD:'Полный'};
 const catalogLabels={e34:'BMW E34',priora:'LADA Priora',f90:'BMW F90',jzx100:'Toyota JZX100',w212:'Mercedes W212'};
-const baseNote='Предварительные модели и характеристики игры, не точные копии.';
+const baseNote='Кузова собраны по заводским габаритам. Формы и игровые характеристики остаются приближёнными.';
 let orbitView={yaw:2.33,pitch:.225,zoom:6.16},orbitPointer=null,lights=false,engine=false,previewCar=car;
 for(const info of VEHICLES){
  const b=document.createElement('button');b.type='button';b.dataset.vehicle=info.id;

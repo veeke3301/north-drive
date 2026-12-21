@@ -8,7 +8,7 @@ const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export function createCar(vehicleId=DEFAULT_VEHICLE_ID){
  const profile=getVehicle(vehicleId);
  return {vehicleId:profile.id,s:0,offset:1.55,yaw:0,v:0,vy:0,omega:0,steer:0,gear:1,rpm:profile.idleRpm,speed:0,
-   distance:0,time:0,slip:0,spin:0,accel:0,roll:0,shiftTime:0,reverseHold:0,surface:'snow'};
+   distance:0,time:0,slip:0,spin:0,accel:0,roll:0,shiftTime:0,reverseHold:0,driftBlend:0,surface:'snow'};
 }
 export function resetCar(c) {
  const {vehicleId,s,distance,time}=c;
@@ -50,15 +50,29 @@ export function stepCar(c,input,dt,road=sampleRoad(c.s)){
  const maxF=frontN*grip,maxR=rearN*grip;
  const moving=Math.sign(c.v || dir);
  const frontDrive=drive*p.frontDrive,rearDrive=drive*(1-p.frontDrive);
- const fLong=clamp(frontDrive-moving*b*8500*massScale*Math.min(1,Math.abs(c.v)*6),-maxF,maxF);
- const rLong=clamp(rearDrive-moving*(b*3600+(hand?8000:0))*massScale*Math.min(1,Math.abs(c.v)*7),-maxR,maxR);
  const sensitivity=Number.isFinite(input.steeringSensitivity)?clamp(input.steeringSensitivity,.55,1.35):1;
- const angle=c.steer*(0.58*sensitivity*p.steerScale/(1+Math.abs(c.v)*0.043));
+ const speed=Math.abs(c.v);
+ c.driftBlend=smooth(c.driftBlend||0,hand?1:0,1-Math.exp(-h*(hand?14:9)));
+ const steeringRange=.58*p.steerScale/(1+speed*.043);
+ // At speed a keyboard's full input means the best achievable turn, not
+ // forcing the full steering rack when the tires cannot follow it.
+ const lateralLimit=Math.atan(WB*9.81*grip*1.30/Math.max(14,speed*speed));
+ const countering=c.steer*c.omega<0?clamp((Math.abs(c.omega)-.14)/.23,0,1):0;
+ const driftRange=(c.driftBlend*.091+.032*countering)/(1+speed*.018);
+ const angle=c.steer*sensitivity*Math.min(steeringRange,lateralLimit+driftRange);
  const absV=Math.max(2,Math.abs(c.v));
  const slipF=angle*moving-Math.atan2(c.vy+LF*c.omega,absV);
  const slipR=-Math.atan2(c.vy-LR*c.omega,absV);
- const fLat=Math.tanh(slipF*(grip<.48?9.8:12.0))*Math.sqrt(Math.max(0,maxF**2-fLong**2));
- const rLat=(hand?0.35:1)*Math.tanh(slipR*(grip<.48?8.2:11.0))*Math.sqrt(Math.max(0,maxR**2-rLong**2));
+ const fRequest=maxF>0?clamp((frontDrive-moving*b*8500*massScale*Math.min(1,speed*6))/maxF,-1,1):0;
+ const rRequest=maxR>0?clamp((rearDrive-moving*(b*3600+c.driftBlend*8000)*massScale*Math.min(1,speed*7))/maxR,-1,1):0;
+ const fTurn=Math.tanh(slipF*(grip<.48?9.8:12.0));
+ const rTurn=(1-.72*c.driftBlend)*Math.tanh(slipR*(grip<.48?8.2:11.0));
+ // Share each tire's friction budget between longitudinal and lateral
+ // effort. Saturated throttle no longer switches rear lateral grip to zero.
+ const fScale=maxF/Math.max(1,Math.hypot(fRequest,fTurn));
+ const rScale=maxR/Math.max(1,Math.hypot(rRequest,rTurn));
+ const fLong=fRequest*fScale,rLong=rRequest*rScale;
+ const fLat=fTurn*fScale,rLat=rTurn*rScale;
  const a=(fLong*Math.cos(angle)+rLong-fLat*Math.sin(angle)-drag-mass*9.81*(road.grade??0))/mass;
  c.accel=smooth(c.accel,a,0.15);
  const cross=(fLat*Math.cos(angle)+rLat+fLong*Math.sin(angle))/mass;
@@ -70,7 +84,18 @@ export function stepCar(c,input,dt,road=sampleRoad(c.s)){
    c.omega=smooth(c.omega,c.v*Math.tan(angle)/WB,1-Math.exp(-h*12));
  } else {
    c.vy=clamp(c.vy+h*(cross-c.omega*c.v),-23,23);
-   c.omega=clamp(c.omega+h*torque/p.yawInertia,-2.5,2.5);
+   // A bounded yaw correction resembles mild stability control: it returns
+   // progressively after releasing the handbrake and has less authority on
+   // ice. It never directly zeroes lateral velocity or heading.
+   const maxYaw=grip*9.81/absV;
+   const centre=clamp(1-Math.abs(c.steer)*1.62,0,1);
+   const beta=Math.atan2(c.vy,absV);
+   const sliding=clamp((Math.abs(beta)-.075)/.33,0,1);
+   const desiredYaw=clamp(c.v*Math.tan(angle)/WB+beta*1.15*Math.max(centre,sliding)*moving,-maxYaw,maxYaw);
+   const assist=(1-c.driftBlend)*Math.max(centre,sliding);
+   const budget=.37*(LF*maxF+LR*maxR);
+   const correction=clamp((desiredYaw-c.omega)*p.yawInertia*4,-budget,budget)*assist;
+   c.omega=clamp(c.omega+h*(torque+correction)/p.yawInertia,-2.5,2.5);
  }
  const fwd=c.v*Math.cos(c.yaw)-c.vy*Math.sin(c.yaw);
  const lateral=c.v*Math.sin(c.yaw)+c.vy*Math.cos(c.yaw);
