@@ -14,7 +14,7 @@ export function reflectionProfile(key,mobile){
 // nearby trees and does not claim mirror-accurate local silhouettes.
 export function makeSkyRadiance(season){
  const c=climateProfile(season),warm=new T.Color(c.glow),top=new T.Color(c.top),edge=new T.Color(c.horizon),
-   cloud=new T.Color(c.cloud),earth=new T.Color(season==='winter'?0x82919b:0x5d633e);
+   cloud=new T.Color(c.cloud),earth=new T.Color(c.earth??(season==='winter'?0x82919b:0x5d633e));
  const sun=new T.Vector3(c.sunX,c.sunY,c.sunZ).normalize(),work=new T.Color(),cover=new T.Color();
  return (x,y,z,out=new T.Color())=>{
    const high=Math.max(0,y),facing=Math.max(0,x*sun.x+y*sun.y+z*sun.z);
@@ -27,7 +27,7 @@ export function makeSkyRadiance(season){
    out.lerp(cover.copy(cloud).multiplyScalar(.73+detail*.36),cloudAmount);
    // Sun's broad shoulder and the small unresolved disc make silver trim
    // respond without duplicating the full direct-light energy in clear coat.
-   out.add(work.copy(warm).multiplyScalar((facing**78*.36+facing**890*2.15)*(1-cloudAmount*.63)));
+   out.add(work.copy(warm).multiplyScalar((facing**78*.36+facing**890*2.15*(c.sunDisc??1))*(1-cloudAmount*.63)));
    if(y<0)out.lerp(earth,smooth(-y/.42));
    return out;
  };

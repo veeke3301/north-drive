@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {DUSK_CLIMATE,DUSK_ROUTE} from './winter-dusk.js';
 
 const CLIMATES=Object.freeze({
  winter:Object.freeze({
@@ -20,7 +21,7 @@ const smooth=x=>x*x*(3-2*x);
 const color=hex=>new T.Color(hex);
 const SHADOW_HALF=25;
 export function climateProfile(season){
- return season==='summer'?CLIMATES.summer:CLIMATES.winter;
+ return season===DUSK_ROUTE?DUSK_CLIMATE:season==='summer'?CLIMATES.summer:CLIMATES.winter;
 }
 
 // One camera-centered sky draw, with the same four broad noise octaves as
@@ -28,13 +29,13 @@ export function climateProfile(season){
 function buildSky(scene,lightDirection){
  const uniforms={
    top:{value:color(0)},horizon:{value:color(0)},sun:{value:color(0)},cloud:{value:color(0)},
-   sunDir:{value:lightDirection},cloudAmount:{value:1},fineCloud:{value:0},
+   sunDir:{value:lightDirection},cloudAmount:{value:1},fineCloud:{value:0},sunDisc:{value:1},
  };
  const material=new T.ShaderMaterial({
    uniforms,side:T.BackSide,depthWrite:false,fog:false,
    vertexShader:`varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
    fragmentShader:`uniform vec3 top,horizon,sun,cloud,sunDir;
-   uniform float cloudAmount,fineCloud;varying vec3 v;
+   uniform float cloudAmount,fineCloud,sunDisc;varying vec3 v;
    float hash(vec2 p){return fract(sin(dot(p,vec2(57.21,105.97)))*4231.47);}
    float noise(vec2 p){vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
    void main(){
@@ -54,7 +55,7 @@ function buildSky(scene,lightDirection){
      cloudShade=mix(cloudShade,sun,pow(toSun,11.)*smoothstep(.42,.56,f)*.36);
      c=mix(c,cloudShade,veil*.85);
      float disc=smoothstep(.999855,.99994,toSun);
-     c+=sun*(pow(toSun,135.)*.33+disc*3.1)*(1.-veil*.72);
+     c+=sun*(pow(toSun,135.)*.33+disc*3.1*sunDisc)*(1.-veil*.72);
      gl_FragColor=vec4(c,1.);
      #include <tonemapping_fragment>
      #include <colorspace_fragment>
@@ -86,6 +87,7 @@ export function createSceneLighting(scene,mobile){
    axisX.crossVectors(up,lightDirection).normalize();axisY.crossVectors(lightDirection,axisX).normalize();
    for(const name of ['top','horizon','cloud'])uniforms[name].value.setHex(climate[name]);
    uniforms.sun.value.setHex(climate.glow);uniforms.cloudAmount.value=climate.clouds;
+   uniforms.sunDisc.value=climate.sunDisc??1;
    hemi.color.setHex(climate.hemiSky);hemi.groundColor.setHex(climate.hemiGround);
    hemi.intensity=climate.ambient;sun.color.setHex(climate.key);
    fill.color.setHex(climate.fill);fill.intensity=climate.fillEnergy;

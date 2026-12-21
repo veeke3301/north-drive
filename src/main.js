@@ -4,6 +4,7 @@ import {initFullscreen} from './fullscreen.js';
 import {bindDriveInterruptions,pressDrivingKey} from './drive-interruptions.js';
 import {bindWebGLRecovery,restoreGraphicsState} from './webgl-recovery.js';
 import {createView} from './render.js';
+import {DUSK_ROUTE,readWinterDusk,writeWinterDusk} from './winter-dusk.js';
 import {createAudio} from './audio.js';
 import {createCar,resetCar,stepCar} from './physics.js';
 import {MAPS,normalizeSeason,readSeason,writeSeason,roadForSeason} from './season.js';
@@ -267,20 +268,25 @@ function show(next){
 }
 const routeSelect=by('season-select');
 let season=readSeason(store()),routeRoad=roadForSeason(season);
+let winterDusk=season==='winter'&&readWinterDusk(store());
+const selectedRoute=()=>season==='winter'&&winterDusk?DUSK_ROUTE:season;
 const routeDescription=by('route-description'),winterDescription=routeDescription.textContent;
 function syncRoute(){
  const map=MAPS[season],names=[by('route-hud-name'),by('route-pause-name')];
- routeSelect.value=season;ui.drive.dataset.season=season;
- for(const node of names)node.textContent=map.name.toLocaleUpperCase('ru');
+ routeSelect.value=selectedRoute();ui.drive.dataset.season=season;
+ ui.drive.dataset.winterDusk=String(winterDusk);
+ for(const node of names)node.textContent=winterDusk?'СЕВЕРНЫЙ ЛЕС · СУМЕРКИ':map.name.toLocaleUpperCase('ru');
  by('route-id').textContent='МАРШРУТ '+map.number;
  by('route-card-number').textContent=map.number;by('route-card-label').textContent=map.label;
  by('route-card-name').textContent=map.name;
- routeDescription.textContent=season==='winter'?winterDescription:map.description;
- view?.setSeason(season);
+ routeDescription.textContent=winterDusk?'Синие сумерки в тайге, снег в свете фар.':season==='winter'?winterDescription:map.description;
+ view?.setSeason(season);view?.setWinterDusk(winterDusk);
 }
 routeSelect.addEventListener('change',()=>{
- if(state!=='menu'){routeSelect.value=season;return;}
+ if(state!=='menu'){routeSelect.value=selectedRoute();return;}
+ winterDusk=routeSelect.value===DUSK_ROUTE;
  season=normalizeSeason(routeSelect.value);routeRoad=roadForSeason(season);
+ if(season==='winter')writeWinterDusk(store(),winterDusk);
  const nextCar=createCar(garage.vehicle);nextCar.surface=routeRoad(0).surface;
  car=nextCar;writeSeason(store(),season);syncRoute();drawHud();
 });
@@ -441,7 +447,7 @@ function loop(now){
 }
 syncView();applyPreferences();syncGarage();syncOrbit();car.surface=routeRoad(0).surface;syncRoute();drawHud();initPwa();initFullscreen();
 try {
- view=createView(ui.scene,{...prefs,season});
+ view=createView(ui.scene,{...prefs,season,winterDusk});
  bindWebGLRecovery(ui.scene,{suspend:suspendGraphics,restore:resumeGraphics});
  syncGarage();frameId=requestAnimationFrame(loop);
 }
