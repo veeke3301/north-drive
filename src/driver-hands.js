@@ -38,57 +38,123 @@ export function makeDriverAction(){
 
 const vec=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const UP=vec(0,1,0),Z=vec(0,0,1);
-const sleeveMat=new T.MeshStandardMaterial({color:0x30363c,roughness:.93});
-const cuffMat=new T.MeshStandardMaterial({color:0x20272c,roughness:1});
-const leather=new T.MeshStandardMaterial({color:0x212327,roughness:.82,emissive:0x18161a,emissiveIntensity:.13});
-const panels=new T.MeshStandardMaterial({color:0x3c393b,roughness:.86});
+const sleeveMat=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.92});
+const cloth=new T.Color(0x424a53), ribbing=new T.Color(0x2a3036);
+const leather=new T.MeshStandardMaterial({color:0x343238,roughness:.74,emissive:0x211c20,emissiveIntensity:.09});
+const panels=new T.MeshStandardMaterial({color:0x454047,roughness:.86});
 const stalkMat=new T.MeshStandardMaterial({color:0x28272a,roughness:.82});
 const detailMat=new T.MeshStandardMaterial({color:0x71777a,roughness:.43,metalness:.64});
-const sleeveGeo=new T.CylinderGeometry(.76,1,1,10,1);
-const cuffGeo=new T.CylinderGeometry(.925,1,1,10,1);
-const unit=vec(),mid=vec();
+const handWrist=[0,-.042,0];
+const RIGHT=vec(1,0,0),TAU=Math.PI*2;
 let gloveShape;
-function part(a,b,r,tip=r){
- const p=vec(...a),d=vec(...b).sub(p);
- const geo=new T.CylinderGeometry(tip,r,d.length(),8,1);
- geo.applyQuaternion(new T.Quaternion().setFromUnitVectors(UP,d.clone().normalize()));
- return geo.translate(...p.addScaledVector(d,.5).toArray());
+
+function ringsIndex(rows,sides,cap){
+ const ix=[];
+ for(let i=1;i<rows;i++)for(let j=0;j<sides;j++){
+   const k=(j+1)%sides,a=(i-1)*sides+j,b=i*sides+j,c=i*sides+k,d=(i-1)*sides+k;
+   ix.push(a,b,c,a,c,d);
+ }
+ if(cap)for(let j=0;j<sides;j++){
+   const k=(j+1)%sides;
+   ix.push(rows*sides,j,k,rows*sides+1,(rows-1)*sides+k,(rows-1)*sides+j);
+ }
+ return ix;
 }
-function ell(x,y,z,w,h,d){
- return new T.SphereGeometry(1,10,7).scale(w,h,d).translate(x,y,z);
+// Elliptical sections normal to a curved centreline, analytic normals and
+// no separate geometry for a knuckle. Glove and sleeve share the topology.
+const axis=vec(),previousAxis=vec(),widthAxis=vec(),depthAxis=vec(),normal=vec(),point=vec(),transport=new T.Quaternion();
+function updateRings(geom,sections,sides,cap){
+ const pos=geom.getAttribute('position'),norm=geom.getAttribute('normal');
+ for(let i=0;i<sections.length;i++){
+   const {p,rx,rz}=sections[i],prev=sections[Math.max(0,i-1)],next=sections[Math.min(i+1,sections.length-1)];
+   axis.subVectors(next.p,prev.p).normalize();
+   if(i===0){
+     const ref=Math.abs(axis.x)>.92?Z:RIGHT;
+     widthAxis.copy(ref).addScaledVector(axis,-ref.dot(axis)).normalize();
+   }else{
+     // Transport the cross-section with the curve instead of choosing a
+     // different fallback axis mid-sleeve during a steering movement.
+     widthAxis.applyQuaternion(transport.setFromUnitVectors(previousAxis,axis));
+     widthAxis.addScaledVector(axis,-widthAxis.dot(axis)).normalize();
+   }
+   previousAxis.copy(axis);
+   depthAxis.crossVectors(widthAxis,axis).normalize();
+   const span=Math.max(.001,prev.p.distanceTo(next.p));
+   for(let j=0;j<sides;j++){
+     const a=j/sides*TAU,c=Math.cos(a),s=Math.sin(a),k=i*sides+j;
+     point.copy(p).addScaledVector(widthAxis,c*rx).addScaledVector(depthAxis,s*rz);
+     normal.copy(widthAxis).multiplyScalar(c/rx).addScaledVector(depthAxis,s/rz).normalize();
+     normal.addScaledVector(axis,-((next.rx-prev.rx)*c*c+(next.rz-prev.rz)*s*s)/span).normalize();
+     pos.setXYZ(k,point.x,point.y,point.z);norm.setXYZ(k,normal.x,normal.y,normal.z);
+   }
+   if(cap&&(i===0||i===sections.length-1)){
+     const k=sections.length*sides+(i===0?0:1);
+     pos.setXYZ(k,p.x,p.y,p.z);norm.setXYZ(k,axis.x*(i===0?-1:1),axis.y*(i===0?-1:1),axis.z*(i===0?-1:1));
+   }
+ }
+ pos.needsUpdate=true;norm.needsUpdate=true;
+}
+function ringGeometry(rows,sides,cap){
+ const g=new T.BufferGeometry(),n=rows*sides+(cap?2:0);
+ g.setIndex(ringsIndex(rows,sides,cap));
+ for(const name of ['position','normal'])g.setAttribute(name,new T.BufferAttribute(new Float32Array(n*3),3));
+ return g;
+}
+function form(list,sides=8){
+ const g=ringGeometry(list.length,sides,true);
+ updateRings(g,list.map(([x,y,z,rx,rz])=>({p:vec(x,y,z),rx,rz})),sides,true);
+ return g;
 }
 function gloveGeometries(){
  if(gloveShape)return gloveShape;
- const core=[ell(0,.007,.002,.034,.052,.025),ell(0,-.027,.001,.028,.027,.025)];
- const seam=[ell(0,.010,.018,.028,.034,.010)];
+ const core=[form([
+   [0,-.046,0,.017,.013],[0,-.035,0,.021,.015],[0,-.020,0,.026,.018],
+   [-.002,.000,-.002,.030,.020],[-.002,.022,-.005,.030,.019],[-.002,.034,-.008,.028,.016],
+   [-.002,.042,-.011,.023,.011]
+ ],12)];
  for(let i=0;i<4;i++){
-   const x=(i-1.5)*.016, ln=[.038,.047,.044,.032][i];
-   const p=[x,.044,.002],q=[x,.045+ln*.47,-.011],r=[x*.96,.047+ln*.54,-.027],s=[x*.9,.048+ln*.35,-.037];
-   core.push(part(p,q,.009,.009),ell(...q,.009,.010,.009),part(q,r,.009,.008),ell(...r,.008,.009,.008),part(r,s,.008,.007),ell(...s,.007,.008,.007));
-   seam.push(ell(x,.040,.014,.006,.010,.005));
+   const x=(i-1.5)*.0145-.002,len=[.033,.043,.041,.035][i],r=[.0063,.0070,.0068,.0066][i];
+   core.push(form([[x,.032,-.005,r,.0074],[x,.043,-.006,r,.0078],
+     [x,.043+len*.43,-.014,r,.0079],[x*.98,.045+len*.56,-.027,r*.92,.0072],
+     [x*.94,.044+len*.43,-.039,r*.84,.0065],[x*.90,.038+len*.35,-.042,r*.58,.0048],
+     [x*.90,.036+len*.31,-.042,r*.24,.0020]]));
  }
- const thumb1=[.039,.019,-.008],thumb2=[.042,.037,-.020];
- core.push(part([.022,-.007,.003],thumb1,.013,.011),ell(...thumb1,.012,.014,.011),part(thumb1,thumb2,.011,.009),ell(...thumb2,.010,.011,.010));
- gloveShape=[core,seam].map(items=>{
-   const geo=mergeGeometries(items);
-   for(const g of items)g.dispose();
-   return geo;
- });
- return gloveShape;
+ core.push(form([[.018,-.015,.002,.009,.010],[.027,-.003,.003,.0098,.0108],
+   [.036,.012,.002,.009,.0094],[.040,.024,-.006,.0074,.0080],
+   [.038,.037,-.015,.0065,.0070],[.033,.043,-.020,.0030,.0044]],8));
+ const panel=form([[0,-.018,.016,.009,.0018],[-.002,-.009,.019,.016,.0020],
+   [-.003,.009,.018,.021,.0021],[-.003,.023,.014,.017,.0018],[-.003,.029,.012,.009,.0015]],9);
+ const body=mergeGeometries(core);for(const g of core)g.dispose();
+ gloveShape=[body,panel];return gloveShape;
 }
+const sleeveRadii=[[.041,.035],[.040,.034],[.037,.031],[.034,.029],[.034,.029],
+ [.033,.028],[.030,.025],[.026,.022],[.022,.019],[.021,.018],[.020,.016]];
+const sleeveSides=10;
 function makeArm(left){
  const root=new T.Group(),hand=new T.Group(),[body,detail]=gloveGeometries();
- hand.add(new T.Mesh(body,leather),new T.Mesh(detail,panels));hand.scale.x=left?1:-1;
- const upper=new T.Mesh(sleeveGeo,sleeveMat),lower=new T.Mesh(sleeveGeo,sleeveMat),cuff=new T.Mesh(cuffGeo,cuffMat);
- root.add(upper,lower,cuff,hand);
- return {root,hand,upper,lower,cuff,wrist:vec(),elbow:vec(),shoulder:vec(),cuffBack:vec(),
+ hand.name='driver-glove';hand.add(new T.Mesh(body,leather),new T.Mesh(detail,panels));hand.scale.x=left?1:-1;
+ const sections=sleeveRadii.map(([rx,rz])=>({p:vec(),rx,rz}));
+ const fabric=ringGeometry(sections.length,sleeveSides,false),colors=new Float32Array(sections.length*sleeveSides*3);
+ for(let i=0;i<sections.length;i++)for(let j=0;j<sleeveSides;j++){
+   (i>=9?ribbing:cloth).toArray(colors,(i*sleeveSides+j)*3);
+ }
+ fabric.setAttribute('color',new T.BufferAttribute(colors,3));
+ for(const key of ['position','normal'])fabric.getAttribute(key).setUsage(T.DynamicDrawUsage);
+ const sleeve=new T.Mesh(fabric,sleeveMat);sleeve.name='driver-sleeve';
+ sleeve.frustumCulled=false; // deformed every frame, with bounded cabin-space extents
+ root.add(sleeve,hand);
+ return {root,hand,sleeve,sections,wrist:vec(),elbow:vec(),shoulder:vec(),approach:vec(),
    grip:vec(),target:vec(),radial:vec(),y:vec(),x:vec(),z:vec(),rotation:new T.Quaternion(),reach:new T.Quaternion(),basis:new T.Matrix4()};
 }
-function segment(mesh,a,b,rx,rz){
- unit.subVectors(b,a);const len=unit.length();
- mesh.position.copy(mid.copy(a).addScaledVector(unit,.5));
- mesh.quaternion.setFromUnitVectors(UP,unit.multiplyScalar(1/Math.max(len,.00001)));
- mesh.scale.set(rx,len,rz);
+function poseSleeve(arm){
+ const {sections:s,shoulder,elbow,wrist,approach}=arm;
+ s[0].p.copy(shoulder);s[1].p.copy(shoulder).lerp(elbow,.43);s[2].p.copy(shoulder).lerp(elbow,.79);
+ s[3].p.copy(shoulder).lerp(elbow,.94);
+ s[4].p.copy(elbow).multiplyScalar(.70).addScaledVector(s[2].p,.15).addScaledVector(approach,.15);
+ s[5].p.copy(elbow).lerp(approach,.29);s[6].p.copy(elbow).lerp(approach,.63);
+ s[7].p.copy(elbow).lerp(approach,.91);s[8].p.copy(approach).lerp(wrist,.31);
+ s[9].p.copy(approach).lerp(wrist,.70);s[10].p.copy(wrist);
+ updateRings(arm.sleeve.geometry,s,sleeveSides,false);
 }
 function knob(w,h,d,x,y,z,mat){
  const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),mat);
@@ -159,7 +225,7 @@ export function makeDriverHands(cfg,wheel,radius){
    gearTarget.copy(selector.start).applyQuaternion(selector.pivot.quaternion).add(selector.root.position);
    const leverHand=brake.left?left:right;
    for(const [arm,isLeft] of [[left,true],[right,false]]){
-     const xdir=isLeft?-1:1,base=isLeft?Math.PI*.83:Math.PI*.17;
+     const xdir=isLeft?-1:1,base=isLeft?Math.PI*.955:Math.PI*.045;
      arm.radial.set(Math.cos(base),Math.sin(base),0).applyQuaternion(rotationZ).applyQuaternion(wheelPlane);
      arm.grip.copy(wheel.position).addScaledVector(arm.radial,radius+.016).addScaledVector(wheelNormal,.032);
      arm.y.copy(arm.radial).negate();arm.z.copy(wheelNormal);
@@ -168,7 +234,7 @@ export function makeDriverHands(cfg,wheel,radius){
      const n=arm===leverHand&&pose.brake>0?pose.brake:arm===centerHand?pose.gear:0;
      const dest=pose.brake>0?brakeTarget:gearTarget;
      arm.target.copy(arm.grip).lerp(dest,n);
-     arm.target.y+=Math.sin(Math.PI*n)*.068;
+     arm.target.y+=Math.sin(Math.PI*n)*.044;
      if(n>0){
        arm.y.set(-xdir*.26,-.32,-1).normalize();
        arm.x.crossVectors(arm.y,steerUp).normalize();
@@ -177,14 +243,15 @@ export function makeDriverHands(cfg,wheel,radius){
        arm.rotation.slerp(arm.reach,n);
      }
      arm.hand.position.copy(arm.target);arm.hand.quaternion.copy(arm.rotation);
-     arm.wrist.set(0,-.046,.003).applyQuaternion(arm.rotation).add(arm.target);
-     arm.shoulder.set(cfg.driverX+xdir*.144,cfg.eyeY-.47,cfg.eyeZ+.258);
-     arm.elbow.copy(arm.shoulder).lerp(arm.wrist,.52);
-     arm.elbow.x+=xdir*.059*(1-n*.68);arm.elbow.y-=.088;arm.elbow.z+=.053;
-     arm.cuffBack.copy(arm.wrist).lerp(arm.elbow,.15);
-     segment(arm.upper,arm.shoulder,arm.elbow,.050,.044);
-     segment(arm.lower,arm.elbow,arm.wrist,.044,.039);
-     segment(arm.cuff,arm.cuffBack,arm.wrist,.036,.031);
+     arm.wrist.set(...handWrist).applyQuaternion(arm.rotation).add(arm.target);
+     arm.shoulder.set(cfg.driverX+xdir*.143,cfg.eyeY-.505,cfg.eyeZ+.180);
+     // Keep the elbow below the gauges even when the grip passes over the rim.
+     arm.elbow.copy(arm.shoulder).lerp(arm.wrist,.39);
+     arm.elbow.x+=xdir*.045*(1-n*.60);
+     arm.elbow.y=Math.min(arm.elbow.y-.105,cfg.dashY-.15);
+     arm.elbow.z-=.026;
+     arm.approach.set(0,-.034,0).applyQuaternion(arm.rotation).add(arm.wrist);
+     poseSleeve(arm);
    }
    read.mode=pose.mode;read.steering=angle;read.grip=[left.hand.position.toArray(),right.hand.position.toArray()];
    read.selectorReach=pose.gear;read.brakeReach=pose.brake;read.control=brake.pivot.rotation.x;read.selector=selector.pivot.rotation.x;

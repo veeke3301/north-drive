@@ -1,3 +1,4 @@
+import {vehiclePaint} from './reflections.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {getVehicle} from './vehicles.js';
@@ -452,7 +453,7 @@ export function makeCabin(id){
    pillar:material(p[1],.93,.01,{emissive:p[1],emissiveIntensity:.19}),liner:material(p[0],.94,.01,{side:T.DoubleSide,emissive:p[0],emissiveIntensity:.11}),
    trim:cfg.trim==='wood'?material(0xffffff,.46,.19,{map:grain(p[2],13)}):material(p[2],cfg.trim==='metal'?.44:.68,cfg.trim==='metal'?.59:.18),
    metal:material(p[3],.38,.67),dark:material(0x161b21,.76),
-   paint:material(0x374a5a,.32,.50),accent:tone(p[4],1.22),
+   paint:vehiclePaint(0x374a5a,.32,.50),accent:tone(p[4],1.22),
  };
  const staticParts=new T.Group();
  staticParts.add(moldedDash(cfg,mats),bonnet(cfg,mats),doorsAndRoof(cfg,mats),consoles(cfg,mats),

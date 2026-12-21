@@ -8,6 +8,7 @@ import {qualityProfile} from './preferences.js';
 import {makeGarageModel,setWheelStyle} from './garage-models.js';
 import {makeCabin} from './cabins.js';
 import {createShowroom} from './showroom.js';
+import {createReflections} from './reflections.js';
 import {chunkOrigin,planChunkWindow} from './road-stream.js';
 import {createSummerChunk} from './summer-map.js';
 import {normalizeSeason,roadForSeason,terrainForSeason} from './season.js';
@@ -218,6 +219,8 @@ export function createView(canvas,options={}){
  gl.outputColorSpace=T.SRGBColorSpace;gl.toneMapping=T.ACESFilmicToneMapping;gl.toneMappingExposure=1.03;
  gl.shadowMap.enabled=profile.shadows;gl.shadowMap.type=T.PCFShadowMap;
  const scene=new T.Scene(),lighting=createSceneLighting(scene,mobile);
+ const reflection=createReflections(gl,mobile);
+ canvas.addEventListener('webglcontextrestored',reflection.reset);
  const cam=new T.PerspectiveCamera(59,1,.045,220);
  const road=createRoadSurface();
  asphalt.map=road.map;
@@ -258,11 +261,12 @@ export function createView(canvas,options={}){
  }
  function garageFrame({yaw,pitch,zoom,lights}){
    garageView={yaw,pitch,zoom,lights};
-   if(!showroom)showroom=createShowroom(gl,mobile);
+   if(!showroom)showroom=createShowroom(mobile);
    if(car.parent!==showroom.scene)showroom.scene.add(car);
    car.visible=true;car.position.set(0,.006,0);car.rotation.set(0,0,0);
    for(const w of wheels){w.hub.rotation.set(0,0,0);w.tire.rotation.x=0;w.angle=0;}
    carLights(lights,true);showroom.setLights(lights,rig);
+   reflection.apply(profile,'showroom',car,rig.paint,{room:showroom,car,wheelStyle:rigWheelStyle});
    const garageCam=showroom.cam,portrait=vw/vh<.97;
    garageCam.aspect=vw/vh;
    garageCam.fov=portrait?54:42;
@@ -416,6 +420,8 @@ export function createView(canvas,options={}){
    if(dt>0&&dt<.2){frames++;total+=dt;}
    if(frames>=105){if(profile.adaptive&&total/frames>.025&&quality>.59){quality=Math.max(.56,quality*.81);resize();}frames=0;total=0;}
    if(season==='summer')setRoadsideWaterTime(elapsed,reduced);
+   if(cockpit.visible)reflection.apply(profile,season,cockpit,cabinRig.paint);
+   else reflection.apply(profile,season,car,rig.paint,{wheelStyle:rigWheelStyle});
    gl.render(scene,cam);
  }
  function getDiagnostics(){
@@ -424,7 +430,7 @@ export function createView(canvas,options={}){
      cockpit:cockpit.visible&&!garageView&&{vehicle:rigID,driverSide:cabinRig.cfg.side,cluster:cabinRig.cfg.cluster,steeringAngle:cabinRig.rotor.rotation.z,driverHands:cabinRig.driver.read,...cabinRig.readings},
      garage:garageView&&{...garageView,vehicle:rigID,wheelStyle:rigWheelStyle,paintHex:rig.paint.color.getHex(),dimensions:rig.dimensions,spots:showroom.spots.map(x=>x.intensity)},
      geometries:gl.info.memory.geometries, drawCalls:gl.info.render.calls,
-     triangles:gl.info.render.triangles};
+     triangles:gl.info.render.triangles,reflections:reflection.diagnostics()};
  }
  setSeason(options.season);
  return {frame,getDiagnostics,setSettings,setVehicle,setSeason,setLightingSeason:lighting.setSeason};

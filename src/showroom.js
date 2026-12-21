@@ -1,5 +1,4 @@
 import * as T from 'three';
-import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 
 const standard=(color,roughness,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness});
 const texture=()=>{
@@ -8,13 +7,13 @@ const texture=()=>{
  g.addColorStop(0,'rgba(4,8,14,.79)');g.addColorStop(.58,'rgba(4,8,14,.54)');g.addColorStop(1,'rgba(4,8,14,0)');
  ctx.fillStyle=g;ctx.fillRect(0,0,96,96);const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;return map;
 };
-export function createShowroom(renderer,mobile){
+export function createShowroom(mobile){
  const scene=new T.Scene();scene.background=new T.Color(0x121c25);
  scene.fog=new T.Fog(0x18232c,13,28);
  const cam=new T.PerspectiveCamera(44,1,.065,42);
  const concrete=standard(0x36434a,.86,.06),painted=standard(0x293740,.76,.14),stageMat=standard(0x46525c,.66,.28);
- const stripMat=new T.MeshBasicMaterial({color:0xb8dae8});
- const highlight=new T.MeshBasicMaterial({color:0xd08b64});
+ const stripMat=new T.MeshBasicMaterial({color:new T.Color(0xb8dae8).multiplyScalar(5.2)});
+ const highlight=new T.MeshBasicMaterial({color:new T.Color(0xd08b64).multiplyScalar(2.0)});
  const glowMat=new T.MeshBasicMaterial({color:0x516a76});
  const box=new T.BoxGeometry(1,1,1);
  function block(w,h,d,x,y,z,mat){
@@ -54,13 +53,6 @@ export function createShowroom(renderer,mobile){
  const spots=[-1,1].map(side=>{
    const a=new T.SpotLight(0xd7e9ff,0,8.5,.31,.52,1.82);a.target.position.set(side*.78,.035,-6.5);scene.add(a,a.target);return a;
  });
- // Use a generated room map, not licensed imagery or an external dependency.
- if(renderer.extensions.has('EXT_color_buffer_float')){
-   const pmrem=new T.PMREMGenerator(renderer),room=new RoomEnvironment();
-   try {const environment=pmrem.fromScene(room,.05);scene.environment=environment.texture;scene.environmentIntensity=.62;}
-   catch { /* the direct studio lights are sufficient without reflections */ }
-   finally {room.dispose();pmrem.dispose();}
- }
  return {scene,cam,spots,setLights(on,model){
    for(let i=0;i<spots.length;i++){
      spots[i].position.set((i?1:-1)*model.lightX,model.lightY,model.lightZ-.12);

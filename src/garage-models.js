@@ -1,3 +1,4 @@
+import {vehiclePaint} from './reflections.js';
 import {w212Depth,w212Fascia,w212Panels,w212Greenhouse,W212_EXT_REFERENCES} from './w212-detail.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -607,7 +608,7 @@ export function makeGarageModel(id) {
  const spec=EXTERIOR_SPECS[id];
  if(!spec)throw new RangeError('Unknown vehicle geometry');
  const c={...spec,design:style[id]};
- const car=new T.Group(), paint=m(0xa6a6a6,.48,.30), roll=wheels(c);
+ const car=new T.Group(), paint=vehiclePaint(0xa6a6a6), roll=wheels(c);
  const front=id==='w212'?w212Fascia(c,paint,{facePt,sideAt,sweptAt,linePath,shell}):id==='e34'?e34Fascia(c,paint,{facade,facePt,shell,linePath,makeRod,mesh}):
    id==='f90'?f90Fascia(c,paint,{facade,facePt,linePath,makeRod,mesh}):
    id==='jzx100'?jzx100Fascia(c,paint,{facade,facePt,linePath,mesh}):
