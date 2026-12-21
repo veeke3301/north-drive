@@ -19,7 +19,7 @@
     <div class="journey"><span class="overline"><i></i> <span id="route-hud-name">СЕВЕРНЫЙ ЛЕС</span></span><strong><span id="distance">0,00</span> <small>КМ</small></strong><time id="trip-time">00:00</time></div>
     <aside class="tools" aria-label="Управление видом">
      <button id="camera" class="glass" data-view="chase" type="button" title="Сменить камеру (C)" aria-label="Сменить камеру">ВИД <span id="camera-name">СЗАДИ</span></button>
-     <button id="mute" class="glass" type="button" title="Отключить звук (M)" aria-pressed="false" aria-label="Отключить звук">ЗВУК</button>
+     <button id="mute" class="glass" type="button" title="Отключить звук (M)" aria-pressed="false" aria-label="Без звука">ЗВУК</button>
      <button class="glass fullscreen-tool" data-fullscreen-toggle type="button" aria-label="Во весь экран" aria-pressed="false" title="Во весь экран">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path data-expand d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path data-shrink d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/></svg>
      </button>
@@ -131,6 +131,7 @@
        <label class="setting-row toggle-row" for="setting-reduced-motion"><span><strong>Меньше движения</strong><small>Убирает раскачивание салона и движение камеры в меню.</small></span><input id="setting-reduced-motion" type="checkbox" data-pref="reducedMotion" /></label>
       </section>
       <section id="panel-audio" role="tabpanel" aria-labelledby="tab-audio" tabindex="0" hidden>
+       <label class="setting-row toggle-row" for="setting-muted"><span><strong>Без звука</strong><small>Отключает весь звук игры, не сбрасывая громкость.</small></span><input id="setting-muted" type="checkbox" /></label>
        <label class="setting-row range-row" for="setting-volume"><span><strong>Общая громкость</strong><small>Уровень звука в игре.</small></span><span class="range-control"><input id="setting-volume" type="range" min="0" max="100" step="5" data-pref="volume" /><output id="out-volume" aria-hidden="true">100%</output></span></label>
        <label class="setting-row range-row" for="setting-engine"><span><strong>Двигатель</strong><small>Мотор и выхлоп.</small></span><span class="range-control"><input id="setting-engine" type="range" min="0" max="100" step="5" data-pref="engine" /><output id="out-engine" aria-hidden="true">100%</output></span></label>
        <label class="setting-row range-row" for="setting-environment"><span><strong>Дорога и ветер</strong><small>Шины, встречный воздух и звук заноса.</small></span><span class="range-control"><input id="setting-environment" type="range" min="0" max="100" step="5" data-pref="environment" /><output id="out-environment" aria-hidden="true">100%</output></span></label>

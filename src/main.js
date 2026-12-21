@@ -13,7 +13,7 @@ import {getVehicle,VEHICLES} from './vehicles.js';
 import {readGarage,writeGarage,PAINTS,WHEEL_STYLES,selectedPaint,selectedWheels,wheelOrbit,wheelZoom} from './garage.js';
 
 const by=id=>document.getElementById(id);
-const ui=Object.fromEntries(['drive','scene','hud','speed','gear','rpm','distance','trip-time','surface','tach-fill','menu','pause-menu','unsupported','start','pause','camera','camera-name','mute','resume','restart','reset-position','exit','retry','touch-wheel','menu-settings','pause-settings','settings-dialog','settings-close','settings-reset','settings-save-status','setting-haptics-row'].map(id=>[id,by(id)]));
+const ui=Object.fromEntries(['drive','scene','hud','speed','gear','rpm','distance','trip-time','surface','tach-fill','menu','pause-menu','unsupported','start','pause','camera','camera-name','mute','resume','restart','reset-position','exit','retry','touch-wheel','menu-settings','pause-settings','settings-dialog','settings-close','settings-reset','settings-save-status','setting-muted','setting-haptics-row'].map(id=>[id,by(id)]));
 const audio=createAudio(),held=new Set(),contacts=new Map();
 const pedals=Array.from(document.querySelectorAll('[data-input]'));
 const fields=Array.from(document.querySelectorAll('[data-pref]'));
@@ -139,8 +139,11 @@ g['garage-lights'].addEventListener('click',()=>{lights=!lights;syncGarage();});
 g['garage-engine'].addEventListener('click',()=>{
  const supported=Boolean(window.AudioContext||window.webkitAudioContext);
  if(!supported){g['garage-note'].textContent='Этот браузер не поддерживает звук мотора.';return;}
- if(!engine&&(muted||prefs.volume===0||prefs.engine===0)){
-   g['garage-note'].textContent='Сейчас мотор приглушён: проверьте звук и громкость двигателя в параметрах.';return;
+ if(!engine&&muted){
+   g['garage-note'].textContent='Отключите «Без звука» в разделе «Параметры → Звук», чтобы услышать мотор.';return;
+ }
+ if(!engine&&(prefs.volume===0||prefs.engine===0)){
+   g['garage-note'].textContent='В разделе «Параметры → Звук» проверьте общую громкость и громкость двигателя.';return;
  }
  engine=!engine;g['garage-note'].textContent=baseNote;
  if(engine)audio.unlock();
@@ -226,7 +229,8 @@ for(const ev of ['pointerup','pointercancel'])window.addEventListener(ev,e=>{if(
 function syncView(){
  ui.camera.dataset.view=camera;ui['camera-name'].textContent=camera==='chase'?'СЗАДИ':'САЛОН';
  ui.mute.setAttribute('aria-pressed',String(muted));
- ui.mute.setAttribute('aria-label',muted?'Включить звук':'Отключить звук');
+ ui.mute.title=(muted?'Включить звук':'Отключить звук')+' (M)';
+ ui['setting-muted'].checked=muted;
  audio.setMuted(muted);
 }
 function applyPreferences(){
@@ -291,7 +295,13 @@ function pause(){
  else if(state==='paused'){audio.unlock();show('driving');ui.resume.blur();}
 }
 function toggleCamera(){camera=camera==='chase'?'cockpit':'chase';saveSetting('camera',camera);syncView();}
-function toggleMute(){muted=!muted;saveSetting('muted',muted?'1':'0');audio.unlock();syncView();}
+function setMute(next){
+ muted=next;saveSetting('muted',muted?'1':'0');syncView();
+}
+function toggleMute(){
+ if(muted)audio.unlock();
+ setMute(!muted);
+}
 
 function activeTab(tab,focus=false){
  for(const t of tabs){
@@ -330,8 +340,9 @@ ui['settings-close'].addEventListener('click',closeSettings);
 ui['menu-settings'].addEventListener('click',e=>openSettings(e.currentTarget));
 ui['pause-settings'].addEventListener('click',e=>openSettings(e.currentTarget));
 ui['settings-reset'].addEventListener('click',()=>{
- release();prefs={...DEFAULT_PREFERENCES};applyPreferences();persistPreferences();
+ release();prefs={...DEFAULT_PREFERENCES};applyPreferences();setMute(false);persistPreferences();
 });
+ui['setting-muted'].addEventListener('change',e=>setMute(e.currentTarget.checked));
 for(const f of fields)f.addEventListener('input',()=>{
  const key=f.dataset.pref,value=f.type==='checkbox'?f.checked:f.type==='range'?f.valueAsNumber:f.value;
  if(key==='touchMode'||key==='swapSides')release();

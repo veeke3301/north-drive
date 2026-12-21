@@ -1,16 +1,13 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {seeded} from './road.js';
-import {vegetation} from './vegetation.js';
+import {growSummerTree} from './summer-trees.js';
 
 const TAU=Math.PI*2;
 const tint=new T.Color(),clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const step=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
-const ico=new T.IcosahedronGeometry(1,1),icoLite=new T.IcosahedronGeometry(1,0);
 const place=new T.Matrix4(),escale=new T.Vector3(),position=new T.Vector3(),rotate=new T.Quaternion(),rEuler=new T.Euler();
 const color=(hex)=>new T.Color(hex);
-const green=[0x4d6939,0x597c3f,0x6a8547,0x607a42,0x718750];
-const fir=[0x395b45,0x48664a,0x4e6d54,0x46654b,0x5c7450];
 function piece(proto,pos,scale,angles,base,rng){
  const geo=proto.index?proto.toNonIndexed():proto.clone();
  geo.deleteAttribute('uv');
@@ -29,34 +26,6 @@ function combine(parts){
  for(const p of parts)p.dispose();
  result.computeBoundingSphere();return result;
 }
-function summerTree(seed,kind,far=false){
- const rng=seeded(seed),parts=[];
- if(kind==='birch'){
-   const geometry=vegetation.birch[seed%vegetation.birch.length];
-   parts.push(geometry.index?geometry.toNonIndexed():geometry.clone());
-   const clusters=far?12:24;
-   for(let q=0;q<clusters;q++){
-     const a=q*2.39+rng()*.52,y=.43+rng()*.52;
-     const r=(.075+.165*Math.sin((y-.37)*1.62*Math.PI))*(.5+rng()*.53);
-     const wx=.038+rng()*.063,hy=.058+rng()*.085;
-     parts.push(piece(far||q%4!==0?icoLite:ico,[Math.cos(a)*r,y,Math.sin(a)*r],[wx,hy,wx*(.66+rng()*.57)],
-       [rng()*.7,a,rng()*.4],color(green[q%green.length]),rng));
-   }
- }else{
-   const hex=0x5d5842,tube=new T.CylinderGeometry(.010,.022,.90,5);
-   parts.push(piece(tube,[0,.458,0],[1,1,1],[0,0,0],color(hex)));
-   tube.dispose();
-   for(let q=0;q<(far?17:31);q++){
-     const a=q*2.39+rng()*.4,y=.21+rng()*.76,s=(1.03-y)*(.11+rng()*.16);
-     const wx=.028+s*.46;
-     const dy=.039+(1-y)*.06;
-     parts.push(piece(q%6===0&&!far?ico:icoLite,[Math.cos(a)*s,y,Math.sin(a)*s],[wx,dy,wx*(.69+rng()*.37)],
-       [rng()*.61,a,rng()*.32],color(fir[q%fir.length]),rng));
-   }
- }
- return combine(parts);
-}
-
 function summerGrass(seed){
  const rng=seeded(seed),pos=[],cols=[],idx=[];
  const paints=[0x748e45,0x6e8644,0x859952,0x9ca55e,0x546d39];
@@ -118,9 +87,9 @@ function house(seed,shop=false){
 let cached=null;
 export function getSummerAssets(){
  return cached??=( {
-  birch:[summerTree(48,'birch'),summerTree(92,'birch')],
-  birchFar:summerTree(51,'birch',true), pine:summerTree(58,'pine'),
-  pineFar:summerTree(15,'pine',true), grass:summerGrass(528),
+  birch:[growSummerTree(48,'birch'),growSummerTree(92,'birch')],
+  birchFar:growSummerTree(51,'birch',true), pine:growSummerTree(58,'pine'),
+  pineFar:growSummerTree(15,'pine',true), grass:summerGrass(528),
   homes:[house(144),house(19),house(70,true)]
  });
 }
