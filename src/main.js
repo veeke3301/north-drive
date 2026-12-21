@@ -6,7 +6,7 @@ import {sampleRoad} from './road.js';
 import {DEFAULT_PREFERENCES,normalizePreferences,readPreferences,writePreferences,qualityProfile} from './preferences.js';
 import {initPwa} from './pwa.js';
 import {getVehicle,VEHICLES} from './vehicles.js';
-import {readGarage,writeGarage,PAINTS,selectedPaint,wheelOrbit,wheelZoom} from './garage.js';
+import {readGarage,writeGarage,PAINTS,WHEEL_STYLES,selectedPaint,selectedWheels,wheelOrbit,wheelZoom} from './garage.js';
 
 const by=id=>document.getElementById(id);
 const ui=Object.fromEntries(['drive','scene','hud','speed','gear','rpm','distance','trip-time','surface','tach-fill','menu','pause-menu','unsupported','start','pause','camera','camera-name','mute','resume','restart','reset-position','exit','retry','touch-wheel','menu-settings','pause-settings','settings-dialog','settings-close','settings-reset','settings-save-status','setting-haptics-row'].map(id=>[id,by(id)]));
@@ -30,7 +30,7 @@ const keys={KeyW:'throttle',ArrowUp:'throttle',KeyS:'brake',ArrowDown:'brake',Ke
 const STEP=1/120,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const turnLimit=1.99;
 const garageIds=['garage-panel','garage-orbit','garage-back','garage-zoom-in','garage-zoom-out','garage-vehicles',
- 'garage-color','garage-color-swatch','garage-lights','garage-engine','garage-start','garage-note',
+ 'garage-color','garage-color-swatch','garage-wheel-style','garage-lights','garage-engine','garage-start','garage-note',
  'garage-model-index','garage-model-name','garage-model-variant','garage-model-drive','garage-model-power','garage-model-weight','menu-garage','menu-car-label','menu-car-drive'];
 const g=Object.fromEntries(garageIds.map(id=>[id,by(id)]));
 const orbit=g['garage-orbit'],driveLabel={RWD:'Задний',FWD:'Передний',AWD:'Полный'};
@@ -45,14 +45,19 @@ for(const info of VEHICLES){
 for(const [id,p] of Object.entries(PAINTS)){
  const opt=document.createElement('option');opt.value=id;opt.textContent=p.name;g['garage-color'].append(opt);
 }
+for(const [id,rim] of Object.entries(WHEEL_STYLES)){
+ const opt=document.createElement('option');opt.value=id;opt.textContent=rim.name;g['garage-wheel-style'].append(opt);
+}
 const vehicleButtons=[...g['garage-vehicles'].querySelectorAll('[data-vehicle]')];
 const selectedInfo=()=>getVehicle(garage.vehicle);
 function syncGarage(){
- const info=selectedInfo(), paintId=selectedPaint(garage), selected=PAINTS[paintId];
+ const info=selectedInfo(), paintId=selectedPaint(garage), selected=PAINTS[paintId], wheelStyle=selectedWheels(garage);
  const ord=VEHICLES.indexOf(info)+1;
  const order=n=>String(n).padStart(2,'0');
  ui.drive.dataset.vehicle=info.id;ui.drive.dataset.paint=paintId;
+ ui.drive.dataset.wheelStyle=wheelStyle;
  g['garage-panel'].dataset.vehicle=info.id;g['garage-panel'].dataset.paint=paintId;
+ g['garage-panel'].dataset.wheelStyle=wheelStyle;
  g['garage-panel'].dataset.lights=String(lights);g['garage-panel'].dataset.engine=String(engine);
  g['menu-car-label'].textContent=info.name;
  g['menu-car-drive'].textContent=driveLabel[info.drive]+' привод';
@@ -61,11 +66,12 @@ function syncGarage(){
  g['garage-model-drive'].textContent=driveLabel[info.drive];
  g['garage-model-power'].textContent=info.powerHp;g['garage-model-weight'].textContent=info.mass;
  g['garage-color'].value=paintId;
+ g['garage-wheel-style'].value=wheelStyle;
  g['garage-color-swatch'].style.backgroundColor='#'+selected.color.toString(16).padStart(6,'0');
  g['garage-lights'].setAttribute('aria-pressed',String(lights));
  g['garage-engine'].setAttribute('aria-pressed',String(engine));
  for(const b of vehicleButtons)b.setAttribute('aria-pressed',String(b.dataset.vehicle===info.id));
- view?.setVehicle(info.id,selected.color);audio.setVehicle(info);
+ view?.setVehicle(info.id,selected.color,wheelStyle);audio.setVehicle(info);
 }
 function syncOrbit(){
  orbit.dataset.yaw=orbitView.yaw.toFixed(3);
@@ -97,6 +103,13 @@ g['garage-color'].addEventListener('change',()=>{
  const id=g['garage-color'].value;
  if(!Object.hasOwn(PAINTS,id))return;
  garage={...garage,paint:{...garage.paint,[garage.vehicle]:id}};
+ syncGarage();garageSave();
+});
+g['garage-wheel-style'].addEventListener('change',()=>{
+ if(state!=='garage')return;
+ const id=g['garage-wheel-style'].value;
+ if(!Object.hasOwn(WHEEL_STYLES,id))return;
+ garage={...garage,wheels:{...garage.wheels,[garage.vehicle]:id}};
  syncGarage();garageSave();
 });
 g['menu-garage'].addEventListener('click',openGarage);

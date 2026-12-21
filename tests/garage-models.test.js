@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Box3, Vector3 } from 'three';
-import { makeGarageModel } from '../src/garage-models.js';
+import { makeGarageModel,setWheelStyle } from '../src/garage-models.js';
 import { VEHICLES, DEFAULT_VEHICLE_ID } from '../src/vehicles.js';
 
 test('the four new models have distinct three-dimensional bodies, wheelbases and topology', () => {
@@ -31,4 +31,34 @@ test('the four new models have distinct three-dimensional bodies, wheelbases and
   assert.equal(dimensions.size,4);
   assert.equal(wheelbases.size,4);
   assert.equal(shapeCounts.size,4);
+});
+
+test('mesh and split rims have distinct lightweight topology and retain factory objects and tire rotation',()=>{
+  const [left,,right]=makeGarageModel('priora').wheels;
+  const factory=[...left.tire.children];
+  left.tire.rotation.x=.675;
+  assert.equal(setWheelStyle(left,'mesh'),'mesh');
+  const mesh=left.tire.getObjectByName('rim-mesh');
+  assert.equal(left.tire.children.length,2);
+  assert.equal(left.tire.children[0],factory[0]);
+  assert.equal(mesh.children.length,4);
+  assert.ok(mesh.children[2].geometry.attributes.position.count<=600);
+  assert.equal(left.tire.rotation.x,.675);
+  assert.equal(setWheelStyle(left,'split'),'split');
+  const split=left.tire.getObjectByName('rim-split');
+  assert.equal(mesh.parent,null);
+  assert.equal(split.children.length,4);
+  assert.notEqual(mesh.children[2].geometry.attributes.position.count,split.children[2].geometry.attributes.position.count);
+  assert.notEqual(mesh.children[2].material.color.getHex(),split.children[2].material.color.getHex());
+  assert.equal(setWheelStyle(right,'split'),'split');
+  const rightSplit=right.tire.getObjectByName('rim-split');
+  assert.equal(split.children[2].geometry,rightSplit.children[2].geometry);
+  assert.ok(split.position.y>0&&rightSplit.position.y<0,'both rims face out');
+  assert.equal(split.scale.y,-rightSplit.scale.y,'radial details mirror onto the opposite wheel');
+  assert.equal(setWheelStyle(left,'mesh'),'mesh');
+  assert.equal(left.tire.getObjectByName('rim-mesh'),mesh,'reuse cached objects on selection changes');
+  assert.equal(setWheelStyle(left,'factory'),'factory');
+  assert.deepEqual(left.tire.children,factory);
+  assert.equal(setWheelStyle(left,'__proto__'),'factory');
+  assert.equal(left.tire.rotation.x,.675);
 });

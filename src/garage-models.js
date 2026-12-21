@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {DEFAULT_WHEEL_STYLE,WHEEL_STYLES} from './garage.js';
 
 const TAU=Math.PI*2;
 const boxGeo=new T.BoxGeometry(1,1,1);
@@ -193,9 +195,75 @@ function wheels(c){
      const spoke=block(c.rim*(c.spokes<=6?.26:.17),.014,c.rim*.70,Math.sin(rad)*q,faceOffset-side*.058,Math.cos(rad)*q,materials.rim);
      spoke.rotation.y=rad;tire.add(spoke);
    }
-   hub.add(tire);g.add(hub);out.push({hub,tire,front:z<0,angle:0});
+   hub.add(tire);g.add(hub);out.push({hub,tire,front:z<0,angle:0,rimRadius:c.rim,faceOffset});
  }
  return {mesh:g,wheels:out};
+}
+const meshAlloy=new T.MeshStandardMaterial({color:0xb99757,metalness:.70,roughness:.33});
+const splitAlloy=new T.MeshStandardMaterial({color:0x6a818e,metalness:.80,roughness:.31});
+const aftermarket=new Map(),wheelState=new WeakMap();
+function rimGeometry(style){
+ if(aftermarket.has(style))return aftermarket.get(style);
+ const parts=[];
+ const strut=(a,ar,b,br,width,height)=>{
+   const x0=Math.sin(a)*ar,z0=Math.cos(a)*ar,x1=Math.sin(b)*br,z1=Math.cos(b)*br;
+   parts.push(new T.BoxGeometry(width,height,Math.hypot(x1-x0,z1-z0)+.013)
+    .rotateY(Math.atan2(x1-x0,z1-z0)).translate((x0+x1)*.5,.072,(z0+z1)*.5));
+ };
+ if(style==='mesh'){
+   for(let j=0;j<12;j++){
+     const a=j*TAU/12;
+     strut(a,.22,a-.34,.90,.072,.062);
+     strut(a,.22,a+.34,.90,.072,.062);
+   }
+ }else{
+   for(let j=0;j<5;j++){
+     const a=j*TAU/5;
+     strut(a,.22,a,.56,.134,.072);
+     strut(a,.51,a-.17,.91,.086,.061);
+     strut(a,.51,a+.17,.91,.086,.061);
+   }
+ }
+ const spokes=mergeGeometries(parts);
+ for(const p of parts)p.dispose();
+ const lip=new T.TorusGeometry(.906,style==='mesh'?.068:.052,6,36).rotateX(Math.PI*.5).translate(0,.086,0);
+ const disc=new T.CylinderGeometry(.814,.814,.070,24).translate(0,-.076,0);
+ const cap=new T.CylinderGeometry(style==='mesh'?.246:.275,style==='mesh'?.246:.275,.075,20).translate(0,.084,0);
+ const result={spokes,lip,disc,cap};
+ aftermarket.set(style,result);
+ return result;
+}
+
+/** Refit only the visible rim; keep factory objects and tire/spin intact. */
+export function setWheelStyle(wheel,choice=DEFAULT_WHEEL_STYLE){
+ const style=typeof choice==='string'&&Object.hasOwn(WHEEL_STYLES,choice)?choice:DEFAULT_WHEEL_STYLE;
+ let state=wheelState.get(wheel);
+ if(!state){
+   state={style:DEFAULT_WHEEL_STYLE,factory:wheel.tire.children.slice(1),variants:new Map()};
+   wheelState.set(wheel,state);
+ }
+ if(state.style===style)return style;
+ if(state.style===DEFAULT_WHEEL_STYLE)wheel.tire.remove(...state.factory);
+ else wheel.tire.remove(state.variants.get(state.style));
+ if(style===DEFAULT_WHEEL_STYLE){
+   wheel.tire.add(...state.factory);
+ }else{
+   if(!state.variants.has(style)){
+     const rim=rimGeometry(style),unit=wheel.rimRadius??.235;
+     const face=wheel.faceOffset??(-Math.sign(wheel.hub.position.x)||1)*.124;
+     const group=new T.Group();
+     group.name='rim-'+style;
+     group.position.y=face;
+     group.scale.set(unit,Math.sign(face)*unit,unit);
+     group.add(mesh(rim.disc,materials.trim),mesh(rim.lip,materials.chrome),
+       mesh(rim.spokes,style==='mesh'?meshAlloy:splitAlloy),
+       mesh(rim.cap,style==='mesh'?meshAlloy:materials.chrome));
+     state.variants.set(style,group);
+   }
+   wheel.tire.add(state.variants.get(style));
+ }
+ state.style=style;
+ return style;
 }
 export function makeGarageModel(id) {
  const c=config[id];

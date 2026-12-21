@@ -2,7 +2,8 @@ import * as T from 'three';
 import {CHUNK,sampleRoad,worldPoint,terrainElevation,seeded} from './road.js';
 import {vegetation,winterBiome} from './vegetation.js';
 import {qualityProfile} from './preferences.js';
-import {makeGarageModel} from './garage-models.js';
+import {makeGarageModel,setWheelStyle} from './garage-models.js';
+import {makeCabin} from './cabins.js';
 import {createShowroom} from './showroom.js';
 import {chunkOrigin,planChunkWindow} from './road-stream.js';
 
@@ -309,57 +310,6 @@ function makeCar(){
  }
  return {car,wheels,paint:carPaint,lamps:[frontLamp],tail:tailLamp,lightX:.63,lightY:.737,lightZ:-2.32};
 }
-function makeCockpit(){
- const cockpit=new T.Group(),cockpitPaint=carPaint.clone();
- const cabin=m(0x202a33,.94), trim=m(0x36434b,.84);
- cockpit.add(loft([[-2.25,.78,.70,.78],[-1.42,.84,.72,.86],[-.83,.88,.77,.95]],cockpitPaint),
-   block(1.67,.17,.41,0,.98,-.75,cabin),
-   block(1.67,.10,.045,0,1.052,-.59,trim),
-   block(.63,.145,.29,-.39,1.075,-.59,cabin),
-   block(.38,.30,.29,.12,.89,-.53,trim),
-   block(.22,.075,.09,.13,1.005,-.38,dark),
-   block(.47,.068,.025,.52,1.023,-.54,trim),
-   block(1.58,.055,.28,0,1.56,-.39,cabin),
-   block(1.56,.84,1.18,0,.525,.05,cabin));
- for(let d of [-1,1]){
-   const pillar=block(.056,.66,.10,.78*d,1.27,-.62,cabin);
-   pillar.rotation.x=.58;pillar.rotation.z=.29*d;cockpit.add(pillar);
-   const door=block(.17,.44,1.04,.87*d,.86,.01,trim);
-   cockpit.add(door,block(.062,.12,.27,1.00*d,1.024,-.63,carPaint),
-     block(.044,.075,.20,1.02*d,1.026,-.56,m(0x8c9fa7,.38,.32)));
- }
- cockpit.add(block(.27,.073,.043,0,1.341,-.525,dark),block(.241,.055,.009,0,1.341,-.497,m(0x8798a3,.36,.33)));
- const canvas=document.createElement('canvas');canvas.width=384;canvas.height=144;
- const ctx=canvas.getContext('2d',{alpha:false});
- const tx=new T.CanvasTexture(canvas);tx.colorSpace=T.SRGBColorSpace;
- const face=new T.Mesh(new T.PlaneGeometry(.535,.185),new T.MeshBasicMaterial({map:tx}));
- face.position.set(-.389,1.094,-.419);cockpit.add(face);
- const wheel=new T.Group();wheel.position.set(-.39,1.076,-.206);wheel.rotation.x=-.19;
- const wheelRotor=new T.Group();wheel.add(wheelRotor);
- wheelRotor.add(mesh(ring,dark,[0,0,0],[1,1,1]),block(.29,.042,.034,0,-.015,0,trim),
-   block(.05,.143,.032,0,-.077,0,trim),block(.112,.090,.042,0,-.007,.014,cabin));
- cockpit.add(wheel);
- const instruments=(s)=>{
-   ctx.fillStyle='#19242c';ctx.fillRect(0,0,384,144);
-   for(const [x,max,step,value,unit] of [[92,240,40,s.speed,'КМ/Ч'],[287,8,1,s.rpm/1000,'x1000']]){
-     const y=70,r=59,a0=.76*PI,ar=1.48*PI;
-     ctx.lineWidth=1.4;ctx.strokeStyle='#c9d2d7';ctx.beginPath();ctx.arc(x,y,r,a0,a0+ar);ctx.stroke();
-     ctx.fillStyle='#bcccd3';ctx.font='13px sans-serif';ctx.textAlign='center';
-     for(let v=0;v<=max;v+=step){
-       const a=a0+v/max*ar,cs=Math.cos(a),sn=Math.sin(a);
-       ctx.beginPath();ctx.moveTo(x+cs*r,y+sn*r);ctx.lineTo(x+cs*(r-6),y+sn*(r-6));ctx.stroke();
-       ctx.fillText(v,x+cs*(r-18),y+sn*(r-18)+4);
-     }
-     const a=a0+clamp(value/max,0,1)*ar;
-     ctx.strokeStyle='#f6a479';ctx.lineWidth=3.2;
-     ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+Math.cos(a)*(r-8),y+Math.sin(a)*(r-8));ctx.stroke();
-     ctx.fillText(unit,x,y+34);
-   }
-   ctx.fillStyle='#f6b083';ctx.font='24px sans-serif';ctx.textAlign='center';ctx.fillText(s.gear<0?'R':s.gear,192,87);tx.needsUpdate=true;
- };
- return {cockpit,wheelRotor,instruments,cockpitPaint};
-}
-
 export function createView(canvas,options={}){
  const mobile=matchMedia('(pointer:coarse)').matches;
  const osReduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -377,19 +327,23 @@ export function createView(canvas,options={}){
  sun.shadow.camera.top=30;sun.shadow.camera.bottom=-24;sun.shadow.camera.far=115;sun.shadow.bias=-.0002;sun.shadow.normalBias=.08;
  if(!asphalt.map){asphalt.map=asphaltTexture();asphalt.needsUpdate=true;}
  if(!ground.bumpMap){ground.bumpMap=snowRelief();ground.bumpScale=.058;ground.needsUpdate=true;}
- const modelCache=new Map([['e34',makeCar()]]),{cockpit,wheelRotor,instruments,cockpitPaint}=makeCockpit();
+ const modelCache=new Map([['e34',makeCar()]]), cabinCache=new Map([['e34',makeCabin('e34')]]);
+ let cabinRig=cabinCache.get('e34'), cockpit=cabinRig.cabin;
  let rig=modelCache.get('e34'),car=rig.car,wheels=rig.wheels,showroom=null,garageWasOpen=false;
  const headRest=new WeakMap(),tailRest=new WeakMap();
- let rigID='e34',garageView=null;
+ let rigID='e34',rigWheelStyle='factory',garageView=null;
  scene.add(car,cockpit);
- function setVehicle(id,hex){
+ function setVehicle(id,hex,wheelStyle='factory'){
    let model=modelCache.get(id);
    if(!model){model=makeGarageModel(id);modelCache.set(id,model);}
    if(rig!==model){
      rig.car.removeFromParent();rig=model;rigID=id;car=rig.car;wheels=rig.wheels;
      scene.add(car);lastView='';
+     if(!cabinCache.has(id))cabinCache.set(id,makeCabin(id));
+     cockpit.removeFromParent();cabinRig=cabinCache.get(id);cockpit=cabinRig.cabin;scene.add(cockpit);
    }
-   rig.paint.color.setHex(hex);cockpitPaint.color.copy(rig.paint.color);
+   rig.paint.color.setHex(hex);cabinRig.paint.color.copy(rig.paint.color);
+   for(const wheel of rig.wheels)rigWheelStyle=setWheelStyle(wheel,wheelStyle);
  }
  function carLights(lights,garage){
    for(const mat of rig.lamps){
@@ -494,11 +448,12 @@ export function createView(canvas,options={}){
      desired.copy(rover).addScaledVector(heading,-4.8*Math.cos(a)).addScaledVector(right,4.8*Math.sin(a));
      desired.y+=1.80;aim.copy(rover).addScaledVector(right,-1.30).addScaledVector(heading,.45);aim.y+=.86;
    }else if(view==='cockpit'){
-     desired.copy(rover).addScaledVector(heading,-.41).addScaledVector(right,-.39);
-     desired.y+=1.333+(reduced?0:Math.sin(state.s*2.7)*clamp(state.speed/1900,0,.021));
-     aim.copy(desired).addScaledVector(heading,21);aim.y+=.8+h.grade*12;
-     wheelRotor.rotation.z=-state.steer*1.52;
-     if(elapsed-lastTick>.048){instruments(state);lastTick=elapsed;}
+     const local=cabinRig.cfg;
+     desired.copy(rover).addScaledVector(heading,-local.eyeZ).addScaledVector(right,local.driverX);
+     desired.y+=local.eyeY+(reduced?0:Math.sin(state.s*2.7)*clamp(state.speed/1900,0,.021));
+     aim.copy(desired).addScaledVector(heading,23);aim.y+=.51+h.grade*11;
+     cabinRig.rotor.rotation.z=-state.steer*1.52;
+     if(elapsed-lastTick>.048||lastView!=='cockpitdrive'){cabinRig.updateInstruments(state);lastTick=elapsed;}
    }else{
      desired.copy(rover).addScaledVector(heading,-6.85).addScaledVector(right,.39);
      desired.y+=2.9+Math.min(state.speed*.004,.42);
@@ -510,7 +465,7 @@ export function createView(canvas,options={}){
    }else{
       const k=1-Math.exp(-Math.max(dt,1/130)*rate);cam.position.lerp(desired,k);smoothLook.lerp(aim,k);
    }
-   const fov=view==='cockpit'&&!menu?clamp(65+(cam.aspect<1?14:0)+state.speed*.042,64,84):clamp(53+(cam.aspect<1?23:0)+state.speed*.064,52,79);
+   const fov=view==='cockpit'&&!menu?clamp(cabinRig.cfg.view+(cam.aspect<1?14:0)+state.speed*.042,62,84):clamp(53+(cam.aspect<1?23:0)+state.speed*.064,52,79);
    if(Math.abs(cam.fov-fov)>.13){cam.fov=fov;cam.updateProjectionMatrix();}
    cam.lookAt(smoothLook);sky.position.copy(cam.position);
    {
@@ -546,8 +501,9 @@ export function createView(canvas,options={}){
  }
  function getDiagnostics(){
    return {chunks:[...chunks.keys()].sort((a,b)=>a-b), origin:[originX,originZ],
-     originIndex,window:lastPlan&&[lastPlan.first,lastPlan.last],
-     garage:garageView&&{...garageView,vehicle:rigID,paintHex:rig.paint.color.getHex(),spots:showroom.spots.map(x=>x.intensity)},
+     originIndex,window:lastPlan&&[lastPlan.first,lastPlan.last],vehicle:rigID,wheelStyle:rigWheelStyle,
+     cockpit:cockpit.visible&&!garageView&&{vehicle:rigID,driverSide:cabinRig.cfg.side,cluster:cabinRig.cfg.cluster,steeringAngle:cabinRig.rotor.rotation.z,...cabinRig.readings},
+     garage:garageView&&{...garageView,vehicle:rigID,wheelStyle:rigWheelStyle,paintHex:rig.paint.color.getHex(),spots:showroom.spots.map(x=>x.intensity)},
      geometries:gl.info.memory.geometries, drawCalls:gl.info.render.calls,
      triangles:gl.info.render.triangles};
  }
