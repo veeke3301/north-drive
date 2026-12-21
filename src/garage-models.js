@@ -2,6 +2,7 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {DEFAULT_WHEEL_STYLE,WHEEL_STYLES} from './garage.js';
 import {EXTERIOR_SPECS,tyreRadius} from './exterior-specs.js';
+import {e34Fascia,e34PanelDetails,E34_EXT_REFERENCES} from './e34-detail.js';
 
 const TAU=Math.PI*2;
 const boxGeo=new T.BoxGeometry(1,1,1);
@@ -18,8 +19,8 @@ const materials={
 const style={
  e34:{
  shoulder:.085,relief:.018,body:[
- [-.50,.898,.329,.842],[-.475,.956,.266,.853],[-.427,.991,.212,.862],[-.305,.999,.193,.873],[-.193,1,.199,.913],[-.05,.988,.193,.926],[.19,.993,.197,.942],[.313,1,.197,.951],[.432,.966,.244,.911],[.483,.939,.308,.864],[.50,.912,.349,.825]],
- glass:[[-.225,.94,.892],[-.090,.737,1.365],[.014,.732,1.382],[.125,.712,1.380],[.223,.686,1.353],[.350,.936,.955]],frontDoor:-.191,pillar:.049,backDoor:.286,bumper:'classic',rim:'basket',dish:.042,
+ [-.50,.899,.329,.850],[-.475,.950,.267,.849],[-.427,.984,.212,.854],[-.305,.999,.193,.872],[-.177,1,.196,.895],[-.05,.988,.193,.919],[.159,.997,.195,.938],[.300,1,.197,.930],[.389,.987,.226,.921],[.460,.957,.263,.902],[.486,.925,.304,.881],[.50,.912,.349,.870]],
+ glass:[[-.191,.936,.897],[-.055,.757,1.365],[.041,.741,1.382],[.136,.728,1.379],[.205,.699,1.351],[.317,.892,.932]],frontDoor:-.185,pillar:.039,backDoor:.278,bumper:'classic',rim:'directional-five',dish:.045,
  },
  priora:{
  shoulder:.096,relief:.011,body:[
@@ -103,21 +104,44 @@ function sideAt(c,side,z,y,add=0){
  const belly=depth<.42?lerp(.915,1,easing(depth/.42)):lerp(1,.964,easing((depth-.91)/.09));
  return [side*(c.width*.5*w*belly+add),y,z];
 }
+function sweptAt(c,z,u){
+ const a=clip((c.frontZ+.340-z)/.340,0,1),b=clip((z-c.rearZ+.330)/.330,0,1);
+ return z+u**2*(a*.067-b*.052);
+}
+function surfaceTop(c,top,u,z){
+ const t=tAt(c,z),abs=Math.abs(u);
+ const hood=(c.id==='e34'?1-easing((t+.249)/.12):0)*.014*Math.exp(-((abs-.33)**2)/.071);
+ return top-fasciaShoulder(c,z)*abs**3.12+hood;
+}
+function topPoint(c,z,u){
+ const [w,,top]=shapeAt(c,z);
+ return [u*c.width*.5*w*.977,surfaceTop(c,top,u,z),sweptAt(c,z,Math.abs(u))];
+}
+function e34Inset(y,u,front){
+ const fade=1-easing((Math.abs(u)-.972)/.028);
+ if(front){
+   const head=easing((y-.640)/.044)*(1-easing((y-.800)/.045));
+   const air=easing((y-.375)/.028)*(1-easing((y-.521)/.045));
+   const bumper=easing((y-.479)/.021)*(1-easing((y-.649)/.022));
+   return (.041*head+.013*air+.032*bumper)*fade;
+ }
+ const lights=easing((y-.657)/.032)*(1-easing((y-.826)/.041));
+ const bar=easing((y-.536)/.022)*(1-easing((y-.634)/.026));
+ return -(.029*lights+.033*bar)*fade;
+}
 function bodyGeometry(c,paint){
  const points=[],indices=[];
  const zSet=new Set(c.design.body.map(p=>zAt(c,p[0])));
- for(let p=0;p<=98;p++)zSet.add(zAt(c,p/98-.5));
+ const rowsTarget=c.id==='e34'?76:98;
+ for(let p=0;p<=rowsTarget;p++)zSet.add(zAt(c,p/rowsTarget-.5));
  for(let d of [-1,1]){
    const r=tyreRadius(c.tyres[d<0?0:1])+.036,ax=d*c.wheelbase*.5;
-   for(let j=0;j<=32;j++)zSet.add(ax+Math.cos(j*Math.PI/32)*(r+.021));
+   const arcs=c.id==='e34'?22:32;
+   for(let j=0;j<=arcs;j++)zSet.add(ax+Math.cos(j*Math.PI/arcs)*(r+.021));
  }
  const zz=[...zSet].sort((a,b)=>a-b),columns=[0,.18,.38,.60,.82,1];
- // Front and rear center sections are true length, with shoulders curving inward.
- const swept=(z,u)=>{
-   const a=clip((c.frontZ+.340-z)/.340,0,1),b=clip((z-c.rearZ+.330)/.330,0,1);
-   return z+u**2*(a*.067-b*.052);
- };
- const ridge=(top,u,z)=>top-fasciaShoulder(c,z)*Math.pow(Math.abs(u),3.12);
+ const swept=(z,u)=>sweptAt(c,z,u);
+ const ridge=(top,u,z)=>surfaceTop(c,top,u,z);
  const row=(z)=>{const [w,low,top]=shapeAt(c,z);return {z,w:c.width*.5*w,low,top};};
  for(const sign of [-1,1]){
    let base=points.length/3,rows=0;
@@ -150,10 +174,23 @@ function bodyGeometry(c,paint){
  const ends=new T.Group();
  for(const d of [-1,1]){
    const z=d<0?c.frontZ:c.rearZ,x=row(z),p=[],idx=[];
-   for(let j=0;j<across.length;j++){
-     const u=across[j],y=ridge(x.top,u,z), zz=swept(z,Math.abs(u)),tx=u*x.w*.977;
-     p.push(tx,x.low+.013,zz,tx,y,zz);
-     if(j){const index=(j-1)*2;idx.push(index,index+2,index+3,index,index+3,index+1);}
+   if(c.id==='e34'){
+     const levels=[0,.16,.27,.39,.50,.605,.650,.694,.766,.819,.872,.93,1];
+     const samples=[-1,-.96,-.91,-.83,-.72,-.56,-.39,-.23,-.09,0,.09,.23,.39,.56,.72,.83,.91,.96,1];
+     for(let j=0;j<samples.length;j++){
+       const u=samples[j],top=ridge(x.top,u,z),zz=swept(z,Math.abs(u)),tx=u*x.w*.977;
+       for(let k=0;k<levels.length;k++){
+         const y=lerp(x.low+.013,top,levels[k]);
+         p.push(tx,y,zz+e34Inset(y,u,d<0));
+         if(j&&k){const n=j*levels.length+k,v=n-levels.length;idx.push(v-1,n-1,n,v-1,n,v);}
+       }
+     }
+   }else{
+     for(let j=0;j<across.length;j++){
+       const u=across[j],y=ridge(x.top,u,z),zz=swept(z,Math.abs(u)),tx=u*x.w*.977;
+       p.push(tx,x.low+.013,zz,tx,y,zz);
+       if(j){const index=(j-1)*2;idx.push(index,index+2,index+3,index,index+3,index+1);}
+     }
    }
    ends.add(shell(p,idx,paint,'bumper-shell'));
  }
@@ -164,7 +201,7 @@ function archesAndSides(c,paint){
  for(const side of [-1,1]){
    for(const end of [-1,1]){
      const z0=end*c.wheelbase*.5,rad=tyreRadius(c.tyres[end<0?0:1]);
-     const r=rad+(c.id==='priora'?.033:.036);
+     const r=rad+(c.id==='priora'?.033:c.id==='e34'?(end<0?.035:.042):.036);
      const pts=[],idx=[],lip=[],li=[];
      for(let j=0;j<=26;j++){
        const a=.02+j/26*(Math.PI-.04),z=z0+r*Math.cos(a);
@@ -182,7 +219,7 @@ function archesAndSides(c,paint){
    g.add(linePath(cut(start,.009,.038),.006,.005,materials.gasket),
      linePath(cut(middle,.012,.003),.006,.005,materials.gasket),
      linePath(cut(end,.006,.094),.006,.005,materials.gasket));
-   const path=[];for(let i=0;i<=26;i++){const z=zAt(c,-.47+i*.941/26),[,lo,hi]=shapeAt(c,z), y=lerp(lo,hi,c.id==='e34'?.52:.64);
+   const path=[];for(let i=0;i<=26&&c.id!=='e34';i++){const z=zAt(c,-.47+i*.941/26),[,lo,hi]=shapeAt(c,z), y=lerp(lo,hi,c.id==='e34'?.52:.64);
      if(y>=arches(c,z,lo)+.025)path.push(sideAt(c,side,z,y,c.id==='e34'?.003:.002));else if(path.length>1){g.add(linePath(path.splice(0),.010,.007,c.id==='e34'?materials.trim:paint));}}
    if(path.length>1)g.add(linePath(path,.010,.007,c.id==='e34'?materials.trim:paint));
    for(const t of [middle-.041,end-.068]){
@@ -191,7 +228,10 @@ function archesAndSides(c,paint){
    }
    const mirrorX=side*(c.mirrorWidth*.5-.089), mz=zAt(c,start+.008), my=c.design.glass[0][2]+.112;
    const base=block(.115,.046,.110,side*(c.width*.5-.023),my-.030,mz,materials.trim);
-   const mirror=block(.178,.104,.161,mirrorX,my,mz+.038,paint);mirror.name='mirror-housing';
+   const oval=new T.SphereGeometry(1,14,9);
+   const mirror=c.id==='e34'?mesh(oval,paint,mirrorX,my,mz+.038):block(.178,.104,.161,mirrorX,my,mz+.038,paint);
+   if(c.id==='e34'){mirror.scale.set(.089,.052,.084);mirror.rotation.y=side*.095;}else oval.dispose();
+   mirror.name='mirror-housing';
    const glass=block(.135,.070,.009,mirrorX,my+.006,mz+.123,materials.chrome);
    g.add(base,mirror,glass);
  }
@@ -244,8 +284,16 @@ function greenhouse(c,paint){
      }
      return topSide(t,sign);
    }
+   const kink=c.id==='e34'?w4-.043:w4;
+   if(c.id==='e34'){
+     const high=upper(w4-.023),bel=lower(kink),mid=[lerp(high[0],bel[0],.57),bel[1]+.050,zAt(c,w4-.003)];
+     const backGlass=materials.blackGlass;
+     const prior=upper(kink-.028),base=lower(kink-.028);
+     parts.push(shell([...base,...prior,...high,...mid,...bel],[0,1,3,1,2,3,0,3,4],backGlass,'hofmeister-quarter-panekink'));
+     parts.push(linePath([prior,high,mid,bel],.021,.020,paint),makeRod(base,prior,.014,.017,materials.trim));
+   }
    const sets=[[w0,lerp(w0,w1,.57),w1,lerp(w1,w2,.53),w2-.008],
-      [w2+.008,lerp(w2,w3,.60),w3,lerp(w3,w4,.55),w4]];
+      [w2+.008,lerp(w2,w3,.60),w3,lerp(w3,kink,.55),kink]];
    for(const set of sets){
      const n=set.length, pos=[],idx=[];
      for(let j=0;j<n;j++){
@@ -258,7 +306,7 @@ function greenhouse(c,paint){
    }
    parts.push(makeRod(lower(w0),topSide(w1,sign),.046,.029,paint),
      makeRod(lower(w2),upper(w2),c.id==='priora'?.074:.052,.035,materials.trim),
-     makeRod(upper(w3),lower(w4),c.id==='e34'?.076:.088,.039,paint));
+     ...(c.id==='e34'?[]:[makeRod(upper(w3),lower(w4),.088,.039,paint)]));
  }
  materials.tint.side=materials.blackGlass.side=T.DoubleSide;
  return new T.Group().add(...parts);
@@ -297,9 +345,9 @@ function facePt(c,frac,y,dir,layer=.010){
  // The skin's farthest front/rear point is in the center. All lights lie on
  // the same mildly swept face, so drawing a taller lens cannot jump onto the hood.
  const px=u*bodyWidth*.967;
- const top=row[3]-fasciaShoulder(c,z)*Math.abs(u)**3.12;
+ const top=surfaceTop(c,row[3],u,z);
  const py=clip(y,row[2]+.017,top-.004);
- return [px,py,clip(z+(front?.067:-.052)*u*u+(front?-layer:layer),c.frontZ+.0005,c.rearZ-.0005)];
+ return [px,py,clip(sweptAt(c,z,Math.abs(u))+(c.id==='e34'?e34Inset(py,u,front):0)+(front?-layer:layer),c.frontZ+.0005,c.rearZ-.0005)];
 }
 function facade(c,shape,dir,mat,side=1,gap=.008){
  const geometry=[],idx=[],n=shape.length;
@@ -400,23 +448,23 @@ function fascia(c,paint){
 }
 
 const tyreGeos=new Map();
-function wheelTyre(radius,width){
- const id=radius+':'+width;
+function wheelTyre(radius,width,segments=40){
+ const id=radius+':'+width+':'+segments;
  if(!tyreGeos.has(id)){
    const items=[[.75,-.51],[.87,-.51],[.947,-.475],[.984,-.39],[1,-.24],[1,.24],[.984,.39],[.947,.475],[.87,.51],[.75,.51],[.75,-.51]];
-   tyreGeos.set(id,new T.LatheGeometry(items.map(([r,a])=>new T.Vector2(radius*r,width*a)),40));
+   tyreGeos.set(id,new T.LatheGeometry(items.map(([r,a])=>new T.Vector2(radius*r,width*a)),segments));
  }
  return tyreGeos.get(id);
 }
 function wheels(c){
  const g=new T.Group(),out=[];
- const kind=c.design.rim,spokes={basket:10,six:6,split:5,five:5,multispoke:9}[kind];
+ const kind=c.design.rim,spokes={basket:10,six:6,split:5,five:5,multispoke:9,'directional-five':5}[kind];
  for(const side of [-1,1])for(const front of [true,false]){
    const tyreSpec=c.tyres[front?0:1],radius=tyreRadius(tyreSpec),width=tyreSpec[0]/1000;
    const rad=tyreSpec[2]*.0254*.5,track=front?c.frontTrack:c.rearTrack;
    const z=(front?-1:1)*c.wheelbase*.5;
    const hub=new T.Group(),tire=new T.Group();hub.position.set(side*track*.5,radius,z);tire.rotation.z=Math.PI*.5;
-   const a=mesh(wheelTyre(radius,width),materials.rubber);a.castShadow=true;tire.add(a);
+   const a=mesh(wheelTyre(radius,width,c.id==='e34'?34:40),materials.rubber);a.castShadow=true;tire.add(a);
    const end=-side*(width*.498-.007),dish=c.design.dish;
    const rimParts=[],style=c.id==='e34'?materials.rim:c.id==='jzx100'?materials.chrome:materials.rim;
    const lip=mesh(new T.LatheGeometry([new T.Vector2(rad*.93,end-side*.012),new T.Vector2(rad,end-side*.012),
@@ -428,7 +476,15 @@ function wheels(c){
    for(let i=0;i<spokes;i++){
      const a=i*TAU/spokes;
      const radAt=(r,angle,y)=>[Math.sin(angle)*r,y,Math.cos(angle)*r];
-     if(kind==='split'||kind==='basket'){
+     if(kind==='directional-five'){
+       const f=(r,phase,axial)=>radAt(rad*r,a+side*phase,end+side*axial),p=[
+         ...f(.244,-.30,.006),...f(.254,.23,.004),...f(.508,.263,.011),...f(.944,.386,.011),
+         ...f(.949,.064,.012),...f(.716,-.099,.010),...f(.414,-.313,.003),
+       ];
+       // The five sweeping cast blades are original geometry; material is shared below.
+       style.side=T.DoubleSide;
+       rimParts.push(shell(p,[0,1,2,0,2,6,6,2,5,2,3,4,2,4,5],style,'directional-spoke'));
+     }else if(kind==='split'||kind==='basket'){
        const mid=radAt(rad*.47,a,end+side*dish*.23);
        rimParts.push(makeRod(radAt(rad*.22,a,end),mid,rad*.105,.015,style),
          makeRod(mid,radAt(rad*.909,a+.14,end+side*.008),rad*.072,.014,style),
@@ -519,10 +575,12 @@ export function makeGarageModel(id) {
  const spec=EXTERIOR_SPECS[id];
  if(!spec)throw new RangeError('Unknown vehicle geometry');
  const c={...spec,design:style[id]};
- const car=new T.Group(), paint=m(0xa6a6a6,.48,.30), roll=wheels(c), front=fascia(c,paint);
+ const car=new T.Group(), paint=m(0xa6a6a6,.48,.30), roll=wheels(c);
+ const front=id==='e34'?e34Fascia(c,paint,{facade,facePt,shell,linePath,makeRod,mesh}):fascia(c,paint);
  const {o,ends}=bodyGeometry(c,paint);
  const greenhouseMesh=greenhouse(c,paint);
  const details=archesAndSides(c,paint);
+ if(id==='e34')details.add(e34PanelDetails(c,paint,{shapeAt,sideAt,zAt,topPoint,shell,linePath,block}));
  const body=pack([o,ends,greenhouseMesh],'dimensioned-shell');
  const shellBounds=new T.Box3().setFromObject(body,true);
  const shellSize=shellBounds.getSize(new T.Vector3());
@@ -538,5 +596,5 @@ export function makeGarageModel(id) {
    wheelbase:(roll.wheels[1].hub.position.z-roll.wheels[0].hub.position.z),
    frontTrack:Math.abs(roll.wheels[2].hub.position.x-roll.wheels[0].hub.position.x),
    rearTrack:Math.abs(roll.wheels[3].hub.position.x-roll.wheels[1].hub.position.x)};
- return {car,wheels:roll.wheels,paint,lamps:front.glow,tail:front.tail,spec,dimensions,lightX:c.width*.36,lightY:.747,lightZ:c.frontZ};
+ return {car,wheels:roll.wheels,paint,lamps:front.glow,tail:front.tail,spec,dimensions,reference:id==='e34'?E34_EXT_REFERENCES:null,lightX:c.width*.36,lightY:.747,lightZ:c.frontZ};
 }

@@ -65,8 +65,13 @@ export function stepCar(c,input,dt,road=sampleRoad(c.s)){
  const slipR=-Math.atan2(c.vy-LR*c.omega,absV);
  const fRequest=maxF>0?clamp((frontDrive-moving*b*8500*massScale*Math.min(1,speed*6))/maxF,-1,1):0;
  const rRequest=maxR>0?clamp((rearDrive-moving*(b*3600+c.driftBlend*8000)*massScale*Math.min(1,speed*7))/maxR,-1,1):0;
- const fTurn=Math.tanh(slipF*(grip<.48?9.8:12.0));
- const rTurn=(1-.72*c.driftBlend)*Math.tanh(slipR*(grip<.48?8.2:11.0));
+ // Tire slip needs a rolling contact patch. Blend the dynamic lateral
+ // model in after launch: at rest a turned wheel must not already exert
+ // full sideways force (and its backward projection must not pin the car).
+ const rolling=clamp(speed/4.5,0,1);
+ const lateralContact=rolling*rolling*(3-2*rolling);
+ const fTurn=lateralContact*Math.tanh(slipF*(grip<.48?9.8:12.0));
+ const rTurn=lateralContact*(1-.72*c.driftBlend)*Math.tanh(slipR*(grip<.48?8.2:11.0));
  // Share each tire's friction budget between longitudinal and lateral
  // effort. Saturated throttle no longer switches rear lateral grip to zero.
  const fScale=maxF/Math.max(1,Math.hypot(fRequest,fTurn));
