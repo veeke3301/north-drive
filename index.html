@@ -1,50 +1,18 @@
 <!doctype html>
 <html lang="ru">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#101722">
-  <title>Ночная трасса — аркадная гонка</title>
-  <link rel="stylesheet" href="style.css">
-</head>
-<body>
-  <main class="shell">
-    <header class="topbar">
-      <a class="brand" href="#" aria-label="Ночная трасса"><span class="brand-mark">↗</span><span>НОЧНАЯ<br>ТРАССА</span></a>
-      <div class="status"><span class="live-dot"></span> ЗАЕЗД ОТКРЫТ</div>
-      <button class="sound-btn" id="soundBtn" aria-label="Звук включен">♫ <span>ЗВУК</span></button>
-    </header>
-
-    <section class="game-layout" aria-label="Аркадная гоночная игра">
-      <div class="intro">
-        <p class="eyebrow">АРКАДА · БЕСКОНЕЧНАЯ ТРАССА</p>
-        <h1>Ночная<br><em>трасса.</em></h1>
-        <p class="lede">Держи темп, обходи поток и проверь, как далеко ты уедешь.</p>
-        <div class="best-card"><span class="trophy">✦</span><span><small>ЛУЧШИЙ РЕЗУЛЬТАТ</small><strong id="bestScore">00000</strong></span><span class="best-unit">М</span></div>
-        <div class="controls"><span class="keycap">←</span><span class="keycap">→</span><span>или клавиши A / D</span></div>
-      </div>
-
-      <div class="machine">
-        <div class="hud"><div><small>ДИСТАНЦИЯ</small><strong><span id="score">00000</span><i> м</i></strong></div><div class="speed-box"><small>СКОРОСТЬ</small><strong><span id="speed">084</span><i> км/ч</i></strong></div><div class="gear"><span class="live-dot"></span> DRIVE</div></div>
-        <div class="screen" id="screen">
-          <canvas id="game" aria-label="Игровое поле: управляйте машиной и избегайте препятствий"></canvas>
-          <div class="overlay" id="overlay">
-            <div class="overlay-card" id="overlayCard">
-              <span class="overlay-icon">◈</span>
-              <p class="eyebrow">ГОТОВ К ЗАЕЗДУ?</p>
-              <h2>Трасса<br><em>ждёт тебя.</em></h2>
-              <p>Уклоняйся от машин и набирай дистанцию. Столкновение — конец заезда.</p>
-              <button class="start-btn" id="startBtn">НАЧАТЬ ЗАЕЗД <span>→</span></button>
-              <small class="hint">УПРАВЛЕНИЕ: ← → &nbsp; / &nbsp; A D</small>
-            </div>
-          </div>
-          <div class="mobile-controls"><button id="leftBtn" aria-label="Влево">←</button><button id="rightBtn" aria-label="Вправо">→</button></div>
-        </div>
-        <footer class="machine-foot"><span><i class="live-dot"></i> СИСТЕМА ГОТОВА</span><span>RUS · 01</span><span>ESC — ПАУЗА</span></footer>
-      </div>
-    </section>
-    <footer class="page-foot"><span>СОБЕРИСЬ. ДЕРЖИ ПОЛОСУ.</span><span>БЕСКОНЕЧНАЯ ГОНКА <b>◆</b> 01</span></footer>
-  </main>
-  <script src="game.js"></script>
-</body>
-</html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#10151c"><title>ПРИОРА // Ночная смена</title><link rel="stylesheet" href="style.css">
+</head><body>
+<main class="app" id="app">
+ <canvas id="game" aria-label="Вид из салона автомобиля на российскую трассу"></canvas>
+ <div class="vignette"></div><div class="filmgrain"></div>
+ <header class="top"><a class="brand" href="#"><b>П</b><span>ПРИОРА<small>НОЧНАЯ СМЕНА</small></span></a><div class="location"><i></i><span id="roadName">М-10 · ТВЕРСКАЯ ОБЛАСТЬ</span></div><button class="icon-btn" id="menuBtn" aria-label="Меню">☰</button></header>
+ <section class="hud"><div class="speed"><strong id="speed">0</strong><span>КМ/Ч</span></div><div class="hud-center"><span id="gear">N</span><span class="rpm-label">ОБОРОТЫ <b id="rpm">850</b></span><div class="rpm-track"><i id="rpmBar"></i></div></div><div class="distance"><small>ПРОЙДЕНО</small><b><span id="distance">0.0</span> <small>КМ</small></b></div></section>
+ <div class="toast" id="toast"></div>
+ <div class="controls" id="controls"><button class="drive brake" data-action="brake"><span>◀</span> ТОРМОЗ</button><button class="drive handbrake" data-action="handbrake"><span>✋</span> РУЧНИК</button><button class="drive gas" data-action="gas">ГАЗ <span>▶</span></button></div>
+ <div class="hint" id="hint">W / ↑ ГАЗ&nbsp;&nbsp; S / ↓ ТОРМОЗ&nbsp;&nbsp; SPACE РУЧНИК&nbsp;&nbsp; A / D РУЛЬ&nbsp;&nbsp; Q / E ПЕРЕДАЧИ</div>
+ <div class="modal active" id="mainMenu"><div class="menu-card"><div class="menu-kicker">LADA PRIОRA · 2012 · 1.6 16V</div><h1>НОЧНАЯ<br><em>СМЕНА</em></h1><p class="menu-copy">Пустая трасса. Тёплый мотор. Твой ход.</p><div class="specs"><span><b>98</b><small>Л.С.</small></span><span><b>5MT</b><small>МЕХАНИКА</small></span><span><b>1.6</b><small>ЛИТРА</small></span></div><button class="primary" id="startBtn">НАЧАТЬ ПОЕЗДКУ <span>↗</span></button><button class="secondary" id="settingsBtn">НАСТРОЙКИ <span>⚙</span></button><div class="menu-foot">ПЕРВАЯ ПЕРЕДАЧА · РЕМЕНЬ ПРИСТЁГНУТ?</div></div></div>
+ <div class="modal" id="settingsModal"><div class="settings-card"><button class="close" data-close>×</button><div class="menu-kicker">ПОД СЕБЯ</div><h2>Настройки</h2><label class="setting"><span>Время суток<small>Свет и атмосфера</small></span><select id="timeSelect"><option value="sunset">Закат</option><option value="day">День</option><option value="night">Ночь</option></select></label><label class="setting"><span>Погода<small>Состояние трассы</small></span><select id="weatherSelect"><option value="clear">Ясно</option><option value="rain">Дождь</option><option value="fog">Туман</option></select></label><label class="setting"><span>Сложность<small>Сцепление и трафик</small></span><select id="difficulty"><option value="normal">Обычная</option><option value="sport">Спорт</option><option value="easy">Спокойная</option></select></label><label class="setting"><span>Звук двигателя<small>Аудио в игре</small></span><input type="checkbox" id="soundToggle" checked></label><p class="settings-note">Управление: A / D или ← / → — поворот · W / ↑ — газ · S / ↓ — тормоз · Пробел — ручник · Q / E — передачи</p><button class="primary" data-close>ГОТОВО <span>✓</span></button></div></div>
+ <div class="modal" id="pauseModal"><div class="settings-card pause-card"><div class="menu-kicker">МОТОР РАБОТАЕТ</div><h2>Пауза</h2><button class="primary" id="resumeBtn">ПРОДОЛЖИТЬ <span>▶</span></button><button class="secondary" id="pauseSettings">НАСТРОЙКИ <span>⚙</span></button><button class="secondary" id="restartBtn">НАЧАТЬ ЗАНОВО <span>↻</span></button></div></div>
+ <div class="gear-pop" id="gearPop">1</div>
+</main><script src="game.js"></script></body></html>
