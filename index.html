@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ru">
+ <head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#141c25" />
+  <meta name="description" content="NORTH DRIVE: зимняя поездка по российской глубинке." />
+  <link rel="icon" href="./favicon.svg" />
+  <title>NORTH DRIVE · Дороги России</title>
+ </head>
+ <body>
+  <main id="drive" data-state="menu" aria-label="NORTH DRIVE, автомобильный симулятор">
+   <canvas id="scene" aria-label="Трёхмерная зимняя дорога"></canvas>
+   <div id="vignette" aria-hidden="true"></div>
+   <header id="hud">
+    <div class="journey"><span class="overline"><i></i> СЕВЕРНЫЙ ЛЕС</span><strong><span id="distance">0,00</span> <small>КМ</small></strong><time id="trip-time">00:00</time></div>
+    <aside class="tools" aria-label="Управление видом">
+     <button id="camera" class="glass" data-view="chase" type="button" title="Сменить камеру (C)" aria-label="Сменить камеру">ВИД <span id="camera-name">СЗАДИ</span></button>
+     <button id="mute" class="glass" type="button" title="Отключить звук (M)" aria-pressed="false" aria-label="Отключить звук">ЗВУК</button>
+     <button id="pause" class="glass icon" type="button" title="Пауза (Esc)" aria-label="Пауза"></button>
+    </aside>
+   </header>
+   <div id="instruments" aria-label="Приборы">
+    <div class="line"><span id="surface">СНЕГ</span><span id="gear" aria-label="Текущая передача">1</span></div>
+    <div class="speed"><span id="speed">0</span><small>КМ/Ч</small></div>
+    <div class="tach"><div id="tach-fill"></div></div>
+    <div class="line tach-label"><span>ОБ/МИН</span><span id="rpm">850</span></div>
+   </div>
+   <div id="touch-controls" aria-label="Сенсорное управление">
+    <div class="steer">
+     <button class="glass pedal" data-input="left" type="button" aria-label="Поворот налево">‹</button>
+     <button class="glass pedal" data-input="right" type="button" aria-label="Поворот направо">›</button>
+    </div>
+    <div class="pedals">
+     <button class="glass pedal hand" data-input="handbrake" type="button" aria-label="Ручник">РУЧН.</button>
+     <button class="glass pedal" data-input="brake" type="button" aria-label="Тормоз и задний ход">ТОРМОЗ</button>
+     <button class="glass pedal gas" data-input="throttle" type="button" aria-label="Газ">ГАЗ</button>
+    </div>
+   </div>
+   <div id="menu" class="overlay">
+    <section class="pane" aria-labelledby="headline">
+     <p class="overline"><i></i> СЕВЕРНЫЙ ЛЕС <span>01</span> / ЗИМНИЙ МАРШРУТ</p>
+     <h1 id="headline">NORTH<br />DRIVE</h1>
+     <p class="tagline">Дороги России</p>
+     <p class="lead">Белая обочина. Лёд в поворотах. Только дорога и звук рядной шестёрки.</p>
+     <button id="start" type="button">НАЧАТЬ ПОЕЗДКУ <span aria-hidden="true">↗</span></button>
+     <dl class="spec"><div><dt>АВТОМОБИЛЬ</dt><dd>E34 · ЗАДНИЙ ПРИВОД</dd></div><div><dt>СБОРКА</dt><dd>ЭТАП 01 · РАННЯЯ ВЕРСИЯ</dd></div></dl>
+    </section>
+   </div>
+   <div id="pause-menu" class="overlay" hidden>
+    <section class="pane pause-pane" aria-labelledby="pause-heading">
+     <p class="overline"><i></i> СЕВЕРНЫЙ ЛЕС</p><h2 id="pause-heading">Пауза</h2>
+     <button id="resume" class="action" type="button">ПРОДОЛЖИТЬ</button>
+     <button id="reset-position" class="action secondary" type="button">ВЕРНУТЬСЯ НА ДОРОГУ</button>
+     <button id="restart" class="action secondary" type="button">НАЧАТЬ ЗАНОВО</button>
+     <button id="exit" class="action secondary" type="button">В ГЛАВНОЕ МЕНЮ</button>
+    </section>
+   </div>
+   <div id="unsupported" class="overlay" hidden><section class="pane"><h2>3D недоступно</h2><p>Для запуска нужен браузер с WebGL&nbsp;2 и включённым аппаратным ускорением.</p><button id="retry" class="action" type="button">ПОВТОРИТЬ</button></section></div>
+   <footer id="hints"><span><kbd>W</kbd> газ</span><span><kbd>A</kbd><kbd>D</kbd> руль</span><span><kbd>S</kbd> тормоз / назад</span><span><kbd>Пробел</kbd> ручник</span><span><kbd>C</kbd> камера</span><span><kbd>R</kbd> на дорогу</span></footer>
+   <noscript>Для запуска NORTH DRIVE включите JavaScript.</noscript>
+  </main>
+  <script type="module" src="/src/main.js"></script>
+ </body>
+</html>
