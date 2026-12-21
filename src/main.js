@@ -4,7 +4,7 @@ import {initFullscreen} from './fullscreen.js';
 import {createView} from './render.js';
 import {createAudio} from './audio.js';
 import {createCar,resetCar,stepCar} from './physics.js';
-import {sampleRoad} from './road.js';
+import {MAPS,normalizeSeason,readSeason,writeSeason,roadForSeason} from './season.js';
 import {DEFAULT_PREFERENCES,normalizePreferences,readPreferences,writePreferences,qualityProfile} from './preferences.js';
 import {initPwa} from './pwa.js';
 import {getVehicle,VEHICLES} from './vehicles.js';
@@ -244,8 +244,27 @@ function show(next){
  if(state==='menu'||state==='paused')ui.drive.classList.remove('hud-hidden');
  audio.setActive(state==='driving'||(state==='garage'&&engine));
 }
+const routeSelect=by('season-select');
+let season=readSeason(store()),routeRoad=roadForSeason(season);
+const routeDescription=by('route-description'),winterDescription=routeDescription.textContent;
+function syncRoute(){
+ const map=MAPS[season],names=[by('route-hud-name'),by('route-pause-name')];
+ routeSelect.value=season;ui.drive.dataset.season=season;
+ for(const node of names)node.textContent=map.name.toLocaleUpperCase('ru');
+ by('route-id').textContent='МАРШРУТ '+map.number;
+ by('route-card-number').textContent=map.number;by('route-card-label').textContent=map.label;
+ by('route-card-name').textContent=map.name;
+ routeDescription.textContent=season==='winter'?winterDescription:map.description;
+ view?.setSeason(season);
+}
+routeSelect.addEventListener('change',()=>{
+ if(state!=='menu'){routeSelect.value=season;return;}
+ season=normalizeSeason(routeSelect.value);routeRoad=roadForSeason(season);
+ const nextCar=createCar(garage.vehicle);nextCar.surface=routeRoad(0).surface;
+ car=nextCar;writeSeason(store(),season);syncRoute();drawHud();
+});
 function begin(){
- engine=false;lights=false;syncGarage();car=createCar(garage.vehicle);uiLast=-1;
+ engine=false;lights=false;syncGarage();car=createCar(garage.vehicle);car.surface=routeRoad(0).surface;uiLast=-1;
  audio.unlock();show('driving');
  if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
  drawHud();
@@ -339,7 +358,7 @@ ui.scene.addEventListener('webglcontextlost',e=>{
  show('unsupported');
 });
 const km=new Intl.NumberFormat('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2});
-const names={ice:'ЛЁД',asphalt:'АСФАЛЬТ',snow:'СНЕГ'};
+const names={ice:'ЛЁД',asphalt:'АСФАЛЬТ',snow:'СНЕГ',grass:'ТРАВА'};
 function drawHud(){
  ui.speed.textContent=String(Math.round(car.speed));
  ui.gear.textContent=car.gear<0?'R':String(car.gear);
@@ -358,7 +377,7 @@ function loop(now){
  if(state==='driving'){
    if(!wheelPointer&&wheelValue){wheelValue*=Math.exp(-dt*12);if(Math.abs(wheelValue)<.005)wheelValue=0;paintWheel();}
    const a=input();accumulator+=dt;
-   while(accumulator>=STEP){stepCar(car,a,STEP,sampleRoad(car.s));accumulator-=STEP;}
+   while(accumulator>=STEP){stepCar(car,a,STEP,routeRoad(car.s));accumulator-=STEP;}
    if(elapsed-uiLast>.050){drawHud();uiLast=elapsed;}
    if(elapsed-audioLast>.035){audio.update(car,a,camera==='cockpit');audioLast=elapsed;}
  }
@@ -369,6 +388,6 @@ function loop(now){
  catch(e){console.error(e);if(state==='settings')closeSettings();show('unsupported');return;}
  frameId=requestAnimationFrame(loop);
 }
-syncView();applyPreferences();syncGarage();syncOrbit();drawHud();initPwa();initFullscreen();
-try {view=createView(ui.scene,prefs);syncGarage();frameId=requestAnimationFrame(loop);}
+syncView();applyPreferences();syncGarage();syncOrbit();car.surface=routeRoad(0).surface;syncRoute();drawHud();initPwa();initFullscreen();
+try {view=createView(ui.scene,{...prefs,season});syncGarage();frameId=requestAnimationFrame(loop);}
 catch(e){console.error(e);show('unsupported');}

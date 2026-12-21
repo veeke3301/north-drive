@@ -6,6 +6,10 @@ import {makeGarageModel,setWheelStyle} from './garage-models.js';
 import {makeCabin} from './cabins.js';
 import {createShowroom} from './showroom.js';
 import {chunkOrigin,planChunkWindow} from './road-stream.js';
+import {createSummerChunk} from './summer-map.js';
+import {normalizeSeason,roadForSeason,terrainForSeason} from './season.js';
+import {createSceneLighting,createRoadSurface} from './scene-lighting.js';
+import {addScenery} from './scenery.js';
 
 const PI=Math.PI, TAU=2*PI, clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 const vec=(...a)=>new T.Vector3(...a);
@@ -18,25 +22,6 @@ const foliageMat=m(0xffffff,1,0,{vertexColors:true,side:T.DoubleSide});
 const brushMat=m(0xffffff,1,0,{vertexColors:true,side:T.DoubleSide});
 const signM=m(0x31526b,.72);
 const silver=m(0x778490,.48,.56);
-
-function asphaltTexture(){
- const rng=seeded(88), c=document.createElement('canvas');c.width=c.height=256;
- const g=c.getContext('2d',{alpha:false}), img=g.createImageData(256,256);
- for(let y=0;y<256;y++) for(let x=0;x<256;x++){
-   const a=(x+256*y)*4;
-   const shade=174+(rng()-.5)*53+9*Math.sin(x*.15+Math.sin(y*.08)*3)+7*Math.cos(y*.14-x*.09);
-   img.data[a]=shade;img.data[a+1]=shade+1;img.data[a+2]=shade+4;img.data[a+3]=255;
- }
- g.putImageData(img,0,0);
- for(let i=0;i<17;i++){
-   let x=rng()*256,y=rng()*256;g.lineWidth=.4+rng()*.65;g.strokeStyle='rgba(48,52,59,.46)';
-   g.beginPath();g.moveTo(x,y);
-   for(let j=0;j<3+rng()*8;j++){x+=(rng()-.34)*13;y+=(rng()-.4)*12;g.lineTo(x,y);}
-   g.stroke();
- }
- const tex=new T.CanvasTexture(c);tex.wrapS=tex.wrapT=T.RepeatWrapping;
- tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;return tex;
-}
 
 function snowRelief(){
  const rng=seeded(81),canvas=document.createElement('canvas');canvas.width=canvas.height=256;
@@ -57,31 +42,6 @@ function snowSprite(){
  g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.21,'rgba(255,255,255,.91)');
  g.addColorStop(.51,'rgba(255,255,255,.42)');g.addColorStop(1,'rgba(255,255,255,0)');
  cx.fillStyle=g;cx.fillRect(0,0,32,32);return new T.CanvasTexture(c);
-}
-
-function assetSky(scene){
- const mat=new T.ShaderMaterial({
-  uniforms:{top:{value:pal(0x477792)},horizon:{value:pal(0xa6b6bf)},sun:{value:pal(0xffcc9a)},sunDir:{value:vec(-.60,.13,-.78).normalize()}},
-  vertexShader:`varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader:`uniform vec3 top,horizon,sun,sunDir; varying vec3 v;
-    float hash(vec2 p){return fract(sin(dot(p,vec2(57.21,105.97)))*4231.47);}
-    float noise(vec2 p){vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
-    void main(){vec3 d=normalize(v);float h=max(d.y,0.); float glow=max(dot(sunDir,d),0.);
-    vec3 col=mix(horizon,top,1.-exp(-h*4.9)); col=mix(col,sun,pow(glow,11.)*exp(-h*3.)*.84);
-    vec2 p=d.xz/(max(.05,h)+.09)*vec2(1.7,3.8);float f=.54*noise(p)+.28*noise(p*2.08)+.12*noise(p*4.15)+.06*noise(p*8.21);
-    float c=smoothstep(.35,.68,f)*smoothstep(.006,.17,h);
-    vec3 lightEdge=mix(vec3(.32,.43,.50),sun,pow(glow,7.)*.6);
-    vec3 shade=mix(vec3(.21,.29,.36),lightEdge,smoothstep(.37,.54,f));
-    col=mix(col,shade,c*.75);
-    float disc=smoothstep(.99951,.99976,glow);
-    col+=sun*(pow(glow,185.)*.21+disc*2.1)*mix(1.,.55,c);gl_FragColor=vec4(col,1.);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
-    }`,
-  side:T.BackSide,depthWrite:false,fog:false
- });
- const sky=new T.Mesh(new T.SphereGeometry(195,28,18),mat);
- sky.renderOrder=-10;scene.add(sky);return sky;
 }
 
 function ribbon(start,rows,columns,kind,mat,point){
@@ -108,7 +68,7 @@ function ribbon(start,rows,columns,kind,mat,point){
        color=bank.clone().lerp(shadow,clamp(wave+twigShade,0,.58))
           .lerp(gravel,shoulder*(.10+.16*Math.sin(s*.17+x*.21)**2));
      }
-     col.push(color.r,color.g,color.b);uv.push(x/(kind==='road'?4:6),(s-start)/(kind==='road'?4:8));
+     col.push(color.r,color.g,color.b);uv.push(x/(kind==='road'?4:6),kind==='road'?((start%4+4)%4+s-start)/4:(s-start)/8);
      if(i>0&&j>0){const n=i*columns.length+j;indices.push(n-columns.length-1,n-columns.length,n,n-columns.length-1,n,n-1);}
    }
  }
@@ -229,6 +189,7 @@ function createChunk(i,mobile){
    instances(box,paint,marks),instances(box,silver,poles),instances(box,signM,signs),
  ];
  for(const a of batches) if(a)group.add(a);
+ addScenery({group,index:i,mobile,point,season:'winter'});
  return group;
 }
 
@@ -240,14 +201,17 @@ export function createView(canvas,options={}){
  const gl=new T.WebGLRenderer({canvas,antialias:!mobile,powerPreference:'high-performance'});
  gl.outputColorSpace=T.SRGBColorSpace;gl.toneMapping=T.ACESFilmicToneMapping;gl.toneMappingExposure=1.03;
  gl.shadowMap.enabled=profile.shadows;gl.shadowMap.type=T.PCFShadowMap;
- const scene=new T.Scene();scene.fog=new T.FogExp2(0xa6b8bf,mobile?.0112:.0094);
- const sky=assetSky(scene),cam=new T.PerspectiveCamera(59,1,.045,220);
- const hemi=new T.HemisphereLight(0xcfe3f7,0x7d8c96,1.58);scene.add(hemi);
- const sun=new T.DirectionalLight(0xffd0a6,2.9);scene.add(sun,sun.target);
- const bounce=new T.DirectionalLight(0xc3deef,.33);bounce.position.set(12,5,7);scene.add(bounce);
- sun.castShadow=profile.shadows;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-24;sun.shadow.camera.right=24;
- sun.shadow.camera.top=30;sun.shadow.camera.bottom=-24;sun.shadow.camera.far=115;sun.shadow.bias=-.0002;sun.shadow.normalBias=.08;
- if(!asphalt.map){asphalt.map=asphaltTexture();asphalt.needsUpdate=true;}
+ const scene=new T.Scene(),lighting=createSceneLighting(scene,mobile);
+ const cam=new T.PerspectiveCamera(59,1,.045,220);
+ const road=createRoadSurface();
+ asphalt.map=road.map;
+ function applyLightingQuality(){
+   lighting.setQuality(profile);
+   // Keep the cheaper shader on normal mobile profiles; High adds fine grain.
+   asphalt.bumpMap=profile.key==='high'?road.bumpMap:null;
+   asphalt.bumpScale=.011;asphalt.needsUpdate=true;
+ }
+ applyLightingQuality();
  if(!ground.bumpMap){ground.bumpMap=snowRelief();ground.bumpScale=.058;ground.needsUpdate=true;}
  const modelCache=new Map([['e34',makeGarageModel('e34')]]), cabinCache=new Map([['e34',makeCabin('e34')]]);
  let cabinRig=cabinCache.get('e34'), cockpit=cabinRig.cabin;
@@ -262,7 +226,7 @@ export function createView(canvas,options={}){
      rig.car.removeFromParent();rig=model;rigID=id;car=rig.car;wheels=rig.wheels;
      scene.add(car);lastView='';
      if(!cabinCache.has(id))cabinCache.set(id,makeCabin(id));
-     cockpit.removeFromParent();cabinRig=cabinCache.get(id);cockpit=cabinRig.cabin;scene.add(cockpit);
+     cockpit.removeFromParent();cabinRig.driver.update({},0,0,false);cabinRig=cabinCache.get(id);cockpit=cabinRig.cabin;scene.add(cockpit);
    }
    rig.paint.color.setHex(hex);cabinRig.paint.color.copy(rig.paint.color);
    for(const wheel of rig.wheels)rigWheelStyle=setWheelStyle(wheel,wheelStyle);
@@ -293,6 +257,27 @@ export function createView(canvas,options={}){
  }
  
  const chunks=new Map();
+ let season='winter',activeRoad=roadForSeason(season),activeTerrain=terrainForSeason(season);
+ const tileOrigin=i=>season==='winter'?chunkOrigin(i):[activeRoad(i*CHUNK).x,-i*CHUNK];
+ function removeTile(i){
+   const tile=chunks.get(i);
+   if(!tile)return;
+   scene.remove(tile.group);
+   tile.group.traverse(n=>{if(n.isInstancedMesh)n.dispose();else if(n.isMesh)n.geometry.dispose();});
+   chunks.delete(i);
+ }
+ function setSeason(choice){
+   const next=normalizeSeason(choice);
+   if(next===season)return;
+   season=next;activeRoad=roadForSeason(next);activeTerrain=terrainForSeason(next);
+   for(const i of chunks.keys())removeTile(i);
+   originIndex=null;originX=0;originZ=0;lastView='';lastPlan=null;
+   const summer=next==='summer';
+   lighting.setSeason(next);
+   snowMesh.visible=!summer;
+   dustMat.color.setHex(summer?0xc4b88e:0xe0edf3);
+ }
+
  const sprite=snowSprite(),data=seeded(1914),count=mobile?89:152,flakes=new Float32Array(count*3),vals=[];
  for(let i=0;i<count;i++)vals.push([data()*2-1,data(),data()*2-1,.40+data()*.81]);
  const snowGeo=new T.BufferGeometry(),snowAttr=new T.BufferAttribute(flakes,3);
@@ -319,26 +304,21 @@ export function createView(canvas,options={}){
    if(next.quality===graphic)return;
    graphic=next.quality;profile=qualityProfile(graphic,mobile);
    quality=1;frames=0;total=0;
-   gl.shadowMap.enabled=profile.shadows;sun.castShadow=profile.shadows;
+   gl.shadowMap.enabled=profile.shadows;applyLightingQuality();
    snowGeo.setDrawRange(0,Math.floor(count*profile.snow));resize();
  }
  resize();window.addEventListener('resize',resize);
  function frame(state,view,elapsed,dt,menu=false,garage=null){
-   if(garage){garageFrame(garage);return;}
+   if(garage){cabinRig.driver.update(state,0,dt,false);garageFrame(garage);return;}
    if(garageWasOpen||car.parent!==scene){scene.add(car);garageWasOpen=false;lastView='';}
    garageView=null;carLights(false,false);
-   const h=sampleRoad(state.s), rise=terrainElevation(state.s,state.offset);
+   const h=activeRoad(state.s), rise=activeTerrain(state.s,state.offset);
    let [x,y,z]=worldPoint(state.s,state.offset,rise,h);
    const plan=planChunkWindow(state.s,state.v,chunks,mobile,originIndex);
    lastPlan=plan;
-   for(const j of plan.evict){
-     const chunk=chunks.get(j);
-     scene.remove(chunk.group);
-     chunk.group.traverse(n=>{if(n.isInstancedMesh)n.dispose();else if(n.isMesh)n.geometry.dispose();});
-     chunks.delete(j);
-   }
+   for(const j of plan.evict)removeTile(j);
    if(originIndex!==plan.index){
-     const [nextX,nextZ]=chunkOrigin(plan.index);
+     const [nextX,nextZ]=tileOrigin(plan.index);
      if(originIndex!==null){
        const dx=originX-nextX,dz=originZ-nextZ;
        cam.position.x+=dx;cam.position.z+=dz;
@@ -348,7 +328,7 @@ export function createView(canvas,options={}){
      for(const chunk of chunks.values())chunk.group.position.set(chunk.x-originX,0,chunk.z-originZ);
    }
    for(const j of plan.build){
-     const group=createChunk(j,mobile),[cx,cz]=chunkOrigin(j);
+     const group=season==='summer'?createSummerChunk(j,mobile,asphalt.map):createChunk(j,mobile),[cx,cz]=tileOrigin(j);
      group.position.set(cx-originX,0,cz-originZ);
      chunks.set(j,{group,x:cx,z:cz});
      scene.add(group);
@@ -360,6 +340,7 @@ export function createView(canvas,options={}){
    car.position.copy(rover);car.rotation.set(h.grade*.48,yaw,state.roll,'YXZ');
    cockpit.position.copy(car.position);cockpit.rotation.copy(car.rotation);
    car.visible=view!=='cockpit'||menu;cockpit.visible=!car.visible;
+   if(!cockpit.visible)cabinRig.driver.update(state,0,dt,false);
    for(const w of wheels){
      w.angle=(w.angle+state.v*dt/(w.tyreRadius||.34))%(2*PI);
      w.tire.rotation.x=w.angle;
@@ -373,8 +354,9 @@ export function createView(canvas,options={}){
      const local=cabinRig.cfg;
      desired.copy(rover).addScaledVector(heading,-local.eyeZ).addScaledVector(right,local.driverX);
      desired.y+=local.eyeY+(reduced?0:Math.sin(state.s*2.7)*clamp(state.speed/1900,0,.021));
-     aim.copy(desired).addScaledVector(heading,23);aim.y+=.51+h.grade*11;
+     aim.copy(desired).addScaledVector(heading,23);aim.y+=-1.65+h.grade*11;
      cabinRig.rotor.rotation.z=-state.steer*1.52;
+     cabinRig.driver.update(state,cabinRig.rotor.rotation.z,dt);
      if(elapsed-lastTick>.048||lastView!=='cockpitdrive'){cabinRig.updateInstruments(state);lastTick=elapsed;}
    }else{
      desired.copy(rover).addScaledVector(heading,-6.85).addScaledVector(right,.39);
@@ -389,21 +371,15 @@ export function createView(canvas,options={}){
    }
    const fov=view==='cockpit'&&!menu?clamp(cabinRig.cfg.view+(cam.aspect<1?14:0)+state.speed*.042,62,84):clamp(53+(cam.aspect<1?23:0)+state.speed*.064,52,79);
    if(Math.abs(cam.fov-fov)>.13){cam.fov=fov;cam.updateProjectionMatrix();}
-   cam.lookAt(smoothLook);sky.position.copy(cam.position);
-   {
-     sun.position.set(rover.x-45,rover.y+18,rover.z-44);
-     sun.target.position.copy(rover).addScaledVector(heading,5);
-   }
-   for(let i=0;i<snowGeo.drawRange.count;i++){
+   cam.lookAt(smoothLook);
+   lighting.update({rover,heading,pocket:season==='winter'?winterBiome(state.s,1).gully:0,profile,camera:cam,originX,originZ});
+   for(let i=0;snowMesh.visible&&i<snowGeo.drawRange.count;i++){
      const [a,b,c,pace]=vals[i],n=i*3;
      flakes[n]=x+a*16+Math.sin(elapsed*.42+c*10)*1.1;
      flakes[n+1]=y+((b+1-(elapsed*pace*.19)%1)%1)*11;
      flakes[n+2]=z+c*21+Math.cos(elapsed*.48+a*9)*1.55;
    }
-   snowAttr.needsUpdate=true;
-   const pocket=winterBiome(state.s,1).gully;
-   scene.fog.density=(mobile?.0104:.0088)+pocket*.0026+profile.fog;
-   sun.intensity=2.58+.35*(1-pocket);
+   if(snowMesh.visible)snowAttr.needsUpdate=true;
    const intensity=clamp(state.speed/140+(state.slip+state.spin)*.24,0,.45)*(h.snow>.4||state.surface==='snow'?1:.35);
    dustMat.opacity=menu?0:intensity;
    if(dustMat.opacity>.012){
@@ -422,12 +398,13 @@ export function createView(canvas,options={}){
    gl.render(scene,cam);
  }
  function getDiagnostics(){
-   return {chunks:[...chunks.keys()].sort((a,b)=>a-b), origin:[originX,originZ],
+   return {season,chunks:[...chunks.keys()].sort((a,b)=>a-b), origin:[originX,originZ],
      originIndex,window:lastPlan&&[lastPlan.first,lastPlan.last],vehicle:rigID,wheelStyle:rigWheelStyle,
-     cockpit:cockpit.visible&&!garageView&&{vehicle:rigID,driverSide:cabinRig.cfg.side,cluster:cabinRig.cfg.cluster,steeringAngle:cabinRig.rotor.rotation.z,...cabinRig.readings},
+     cockpit:cockpit.visible&&!garageView&&{vehicle:rigID,driverSide:cabinRig.cfg.side,cluster:cabinRig.cfg.cluster,steeringAngle:cabinRig.rotor.rotation.z,driverHands:cabinRig.driver.read,...cabinRig.readings},
      garage:garageView&&{...garageView,vehicle:rigID,wheelStyle:rigWheelStyle,paintHex:rig.paint.color.getHex(),dimensions:rig.dimensions,spots:showroom.spots.map(x=>x.intensity)},
      geometries:gl.info.memory.geometries, drawCalls:gl.info.render.calls,
      triangles:gl.info.render.triangles};
  }
- return {frame,getDiagnostics,setSettings,setVehicle};
+ setSeason(options.season);
+ return {frame,getDiagnostics,setSettings,setVehicle,setSeason,setLightingSeason:lighting.setSeason};
 }

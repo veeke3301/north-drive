@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#141c25" />
-  <meta name="description" content="NORTH DRIVE: зимняя поездка по российской глубинке." />
+  <meta name="description" content="NORTH DRIVE: зимние и летние поездки по российской глубинке." />
   <link rel="icon" href="./favicon.svg" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./pwa/icon-192.png" />
@@ -16,7 +16,7 @@
    <div id="vignette" aria-hidden="true"></div>
    <p id="fullscreen-status" role="status" hidden></p>
    <header id="hud">
-    <div class="journey"><span class="overline"><i></i> СЕВЕРНЫЙ ЛЕС</span><strong><span id="distance">0,00</span> <small>КМ</small></strong><time id="trip-time">00:00</time></div>
+    <div class="journey"><span class="overline"><i></i> <span id="route-hud-name">СЕВЕРНЫЙ ЛЕС</span></span><strong><span id="distance">0,00</span> <small>КМ</small></strong><time id="trip-time">00:00</time></div>
     <aside class="tools" aria-label="Управление видом">
      <button id="camera" class="glass" data-view="chase" type="button" title="Сменить камеру (C)" aria-label="Сменить камеру">ВИД <span id="camera-name">СЗАДИ</span></button>
      <button id="mute" class="glass" type="button" title="Отключить звук (M)" aria-pressed="false" aria-label="Отключить звук">ЗВУК</button>
@@ -53,10 +53,10 @@
    </div>
    <div id="menu" class="overlay home-overlay">
     <section class="pane home-pane" aria-labelledby="headline">
-     <header class="home-kicker"><span class="route-pill"><i></i> СЕВЕРНЫЙ ЛЕС</span><span class="route-id">МАРШРУТ 01</span></header>
+     <header class="home-kicker"><label class="route-pill route-choice"><i></i><select id="season-select" aria-label="Маршрут"><option value="winter">Северный лес</option><option value="summer">Русская глубинка</option></select></label><span id="route-id" class="route-id">МАРШРУТ 01</span></header>
      <h1 id="headline">NORTH<br />DRIVE</h1>
      <p class="tagline">Дороги России</p>
-     <p class="lead">Белая обочина. Лёд в поворотах. Только дорога и звук рядной шестёрки.</p>
+     <p id="route-description" class="lead">Белая обочина. Лёд в поворотах. Только дорога и звук рядной шестёрки.</p>
      <div class="home-actions">
       <button id="start" type="button">НАЧАТЬ ПОЕЗДКУ <span aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" focusable="false"><path d="M3.5 12.5 12 4M5.5 4H12v6.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
       <button id="menu-settings" type="button" class="glass menu-option"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false"><path stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M3 5h14M3 10h14M3 15h14M7 3v4m6 1v4m-5 1v4"/></svg>Параметры</button>
@@ -65,9 +65,9 @@
       <button id="pwa-install" type="button" class="glass menu-option" hidden>Установить игру</button>
      </div>
      <p id="pwa-install-info" class="install-note" role="status" hidden></p>
-     <dl class="spec"><div><dt>АВТОМОБИЛЬ</dt><dd><span id="menu-car-label">BMW M5 E34</span> · <span id="menu-car-drive">ЗАДНИЙ ПРИВОД</span></dd></div><div><dt>СБОРКА</dt><dd>ЭТАП 04 · РАННЯЯ ВЕРСИЯ</dd></div></dl>
+     <dl class="spec"><div><dt>АВТОМОБИЛЬ</dt><dd><span id="menu-car-label">BMW M5 E34</span> · <span id="menu-car-drive">ЗАДНИЙ ПРИВОД</span></dd></div><div><dt>СБОРКА</dt><dd>0.5.0 · РАННЯЯ ВЕРСИЯ</dd></div></dl>
     </section>
-    <div class="scene-card" aria-hidden="true"><span>01</span><div><small>ЗИМНИЙ МАРШРУТ</small><strong>Северный лес</strong></div></div>
+    <div class="scene-card" aria-hidden="true"><span id="route-card-number">01</span><div><small id="route-card-label">ЗИМНИЙ МАРШРУТ</small><strong id="route-card-name">Северный лес</strong></div></div>
    </div>
    <section id="garage-panel" class="garage-panel" aria-labelledby="garage-heading" hidden>
     <div id="garage-orbit" tabindex="0" role="group" aria-label="Обзор автомобиля. Перетащите пальцем или мышью. С клавиатуры: стрелки, плюс и минус." aria-describedby="garage-hint"></div>
@@ -102,7 +102,7 @@
    </section>
    <div id="pause-menu" class="overlay pause-overlay" hidden>
     <section class="pane pause-pane" aria-labelledby="pause-heading">
-     <p class="overline"><i></i> СЕВЕРНЫЙ ЛЕС</p><h2 id="pause-heading">Пауза</h2>
+     <p class="overline"><i></i> <span id="route-pause-name">СЕВЕРНЫЙ ЛЕС</span></p><h2 id="pause-heading">Пауза</h2>
      <button id="resume" class="action" type="button">ПРОДОЛЖИТЬ</button>
      <button id="pause-settings" class="action secondary" type="button">ПАРАМЕТРЫ</button>
      <button id="reset-position" class="action secondary" type="button">ВЕРНУТЬСЯ НА ДОРОГУ</button>

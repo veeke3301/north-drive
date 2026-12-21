@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {getVehicle} from './vehicles.js';
+import {makeDriverHands} from './driver-hands.js';
 
 const PI=Math.PI, clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const freeze=(a)=>Object.freeze(a);
@@ -238,8 +239,6 @@ function consoles(cfg,mats){
  }
  g.add(block(ww*.82,.114,.38,shift,y-.342,back+.287,mats.lower),
    block(ww*.65,.044,.23,shift,y-.270,back+.316,mats.trim));
- const selector=block(k==='screen'?.058:.043,k==='screen'?.083:.114,.041,shift,y-.214,back+.350,mats.metal);
- selector.rotation.x=.24;g.add(selector,block(.043,.025,.060,shift,y-.166,back+.357,mats.dark));
  const light=new T.MeshBasicMaterial({color:cfg.palette[4]});
  if(k==='screen'||k==='inset'){
    for(const s of [-1,1])g.add(block(w*.46,.004,.007,s*w*.42,y-.052,z+.120,light));
@@ -367,7 +366,7 @@ function steeringWheel(cfg,mats){
  moving.add(center,block(.075,.019,.016,0,lowerY*.15,.038,mats.lower));
  const detail=block(.029,.006,.014,0,.063,.021,mats.trim);moving.add(detail);
  const rotor=bake(moving);wheel.add(rotor);
- return {wheel,rotor};
+ return {wheel,rotor,rimRadius};
 }
 export function makeCabin(id){
  const cfg=cabinSpec(id),p=cfg.palette;
@@ -379,8 +378,11 @@ export function makeCabin(id){
    paint:material(0x374a5a,.32,.50),accent:tone(p[4],1.22),
  };
  const staticParts=new T.Group();
- staticParts.add(moldedDash(cfg,mats),bonnet(cfg,mats.paint),doorsAndRoof(cfg,mats),consoles(cfg,mats));
- const cabin=bake(staticParts),cluster=gauges(id,cfg,mats),{wheel,rotor}=steeringWheel(cfg,mats);
- cabin.add(cluster.g,wheel);
- return {cabin, cfg, rotor, paint:mats.paint, updateInstruments:cluster.update, readings:cluster.read};
+ staticParts.add(moldedDash(cfg,mats),bonnet(cfg,mats.paint),doorsAndRoof(cfg,mats),consoles(cfg,mats),
+   block(cfg.width*1.83,.061,1.67,0,.465,cfg.dashZ+.66,mats.lower),
+   block(cfg.width*1.80,.30,.080,0,.628,cfg.dashZ+.04,mats.lower));
+ const cabin=bake(staticParts),cluster=gauges(id,cfg,mats),{wheel,rotor,rimRadius}=steeringWheel(cfg,mats);
+ const driver=makeDriverHands(cfg,wheel,rimRadius);
+ cabin.add(cluster.g,wheel,driver.root,driver.brake,driver.selector);
+ return {cabin,cfg,rotor,driver,paint:mats.paint,updateInstruments:cluster.update,readings:cluster.read};
 }

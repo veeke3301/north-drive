@@ -22,8 +22,8 @@ export function stepCar(c,input,dt,road=sampleRoad(c.s)){
  const t=clamp(Number(input.throttle)||0,0,1), brake=clamp(Number(input.brake)||0,0,1);
  const hand=Boolean(input.handbrake), target=clamp(Number(input.steer)||0,-1,1);
  const off=Math.abs(c.offset)>road.width/2+0.30;
- const grip=off?0.31:(road.grip ?? ({asphalt:0.79,snow:0.43,ice:0.28})[road.surface] ?? 0.55);
- c.surface=off?'snow':road.surface??'asphalt';
+ const grip=off?(road.offGrip??.31):(road.grip ?? ({asphalt:0.79,snow:0.43,ice:0.28})[road.surface] ?? 0.55);
+ c.surface=off?(road.offSurface??'snow'):road.surface??'asphalt';
  c.steer=smooth(c.steer,target,1-Math.exp(-h*(target===0?10:7)));
  c.reverseHold=brake>0.7 && t<0.05 && Math.abs(c.v)<0.36 ? c.reverseHold+h : 0;
  if(c.gear!==-1 && c.reverseHold>0.4) c.gear=-1;
