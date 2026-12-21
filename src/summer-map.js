@@ -3,6 +3,8 @@ import {CHUNK,seeded,worldPoint} from './road.js';
 import {sampleSummerRoad as road,summerTerrain as terrain} from './season.js';
 import {getSummerAssets,summerLandscape} from './summer-assets.js';
 import {addScenery} from './scenery.js';
+import {stopSite} from './route-stops.js';
+import {createSummerRoadPaint} from './summer-road-paint.js';
 
 const TAU=Math.PI*2;
 const clamp=(v)=>Math.max(0,Math.min(1,v));
@@ -16,15 +18,13 @@ const terrainMat=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,ro
 const roadMat=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.86,side:T.DoubleSide});
 const natural=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.94,side:T.DoubleSide});
 const brushMat=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:1,side:T.DoubleSide});
-const solidMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.88});
-const box=new T.BoxGeometry(1,1,1);
 const dummy=new T.Object3D();
 const rows=40;
 const roadCols=[-1,-.97,-.89,-.75,-.53,-.34,-.17,0,.17,.34,.53,.75,.89,.97,1];
 const vergeCols=[0,.34,.64,1,1.55,2.4,3.8,5.9,8.2,12,16,21,28,37,48,62,81,98];
 function ribbon(start,columns,isRoad,point,side=1){
  const coords=[],rgb=[],uv=[],indices=[];
- const p=new T.Color();
+ const p=new T.Color(),stop=!isRoad&&side===1?stopSite(start/CHUNK,'summer'):null;
  function sample(s,col,h=road(s)){
    const x=isRoad?col*h.width*.5:side*(col+h.width*.5+.000009);
    return point(s,x,isRoad?0:terrain(s,x)-.018,h);
@@ -48,6 +48,10 @@ function ribbon(start,columns,isRoad,point,side=1){
         .lerp(palette.row,bio.fields*clamp((v-17)/10)*(.12+.20*(row*.5+.5)));
        p.multiplyScalar(.91+.14*Math.sin(x*.721+s*.18)**2);
        p.lerp(palette.gravel,clamp(1.0-v*.68)*.85);
+       if(stop){
+         const path=clamp((4.3-Math.abs(s-stop.s))/1.5)*clamp((stop.verge+1.4-v)/.9);
+         p.lerp(palette.gravel,path*.91);
+       }
      }
      rgb.push(p.r,p.g,p.b);
      if(i&&j){const n=i*columns.length+j,k=columns.length;indices.push(n-k-1,n-k,n,n-k-1,n,n-1);}
@@ -90,7 +94,7 @@ export function createSummerChunk(index,mobile,texture){
  group.add(ribbon(start,roadCols,true,point));
  group.add(ribbon(start,vergeCols.slice().reverse(),false,point,-1));
  group.add(ribbon(start,vergeCols,false,point,1));
- const birch=[[],[]],pine=[],farBirch=[],farPine=[],grass=[],houses=[[],[],[]],paint=[];
+ const birch=[[],[]],pine=[],farBirch=[],farPine=[],grass=[],houses=[[],[],[]];
  const tones=[0xe8ecdc,0xf5ebd0,0xd7e3ce,0xdde8dd];
  for(const side of [-1,1]){
    const used=[];
@@ -121,22 +125,13 @@ export function createSummerChunk(index,mobile,texture){
      houses[((at+index*2)%3+3)%3].push([...point(s,o,terrain(s,o)-.07,h),1,1,1,yaw]);
    }
  }
- for(let i=0;i<CHUNK;i+=8){
-   const s=start+i+2,h=road(s);
-   paint.push([...point(s,0,.026,h),.106,.010,2.60,h.heading,0xf4ead8]);
-   for(const side of [-1,1]){
-     const at=start+i+4;
-     const edge=road(at);
-     paint.push([...point(at,side*(edge.width*.5-.19),.021,edge),.082,.010,7.92,edge.heading,0xe6e1d3]);
-   }
- }
  birch.forEach((v,i)=>batch(group,summerAssets.birch[i],natural,v,!mobile));
  batch(group,summerAssets.pine,natural,pine,!mobile);
  batch(group,summerAssets.birchFar,natural,farBirch);
  batch(group,summerAssets.pineFar,natural,farPine);
  batch(group,summerAssets.grass,brushMat,grass);
  houses.forEach((v,i)=>batch(group,summerAssets.homes[i],natural,v,!mobile));
- batch(group,box,solidMat,paint);
+ group.add(createSummerRoadPaint(start,road,point));
  addScenery({group,index,mobile,point,road,terrain,season:'summer'});
  return group;
 }

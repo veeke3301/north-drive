@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {CHUNK,sampleRoad,seeded,terrainElevation} from './road.js';
+import {addRouteStop} from './route-stops.js';
 
 const TAU=Math.PI*2;
 const clamp=(v,l,h)=>Math.max(l,Math.min(v,h));
@@ -223,6 +224,7 @@ export function addScenery(options){
     instances(geo.block,opaque,out.props,'fence-reflectors'),
   ];
   for(const mesh of all)if(mesh)group.add(mesh);
+  addRouteStop({road:sampleRoad,terrain:terrainElevation,...options});
   return Object.fromEntries(Object.entries(out).map(([k,v])=>[k,v.length]));
 }
 

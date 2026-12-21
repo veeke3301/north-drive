@@ -1,6 +1,7 @@
 import './style.css';
 import './fullscreen.css';
 import {initFullscreen} from './fullscreen.js';
+import {bindDriveInterruptions,pressDrivingKey} from './drive-interruptions.js';
 import {createView} from './render.js';
 import {createAudio} from './audio.js';
 import {createCar,resetCar,stepCar} from './physics.js';
@@ -336,7 +337,7 @@ window.addEventListener('keydown',e=>{
  if(state==='menu')return;
  if((keys[e.code]&&state==='driving')||['Escape','KeyC','KeyM','KeyR','KeyH'].includes(e.code)){
    e.preventDefault();
-   if(keys[e.code]&&state==='driving'){held.add(e.code);audio.unlock();return;}
+   if(keys[e.code]&&state==='driving'){if(pressDrivingKey(held,e))audio.unlock();return;}
    if(e.repeat)return;
    if(e.code==='Escape')pause();
    if(state!=='driving')return;
@@ -347,10 +348,11 @@ window.addEventListener('keydown',e=>{
  }
 });
 window.addEventListener('keyup',e=>{held.delete(e.code);});
-window.addEventListener('blur',release);
-document.addEventListener('visibilitychange',()=>{
- if(document.hidden&&state==='driving')pause();
- if(document.hidden&&state==='garage'&&engine){engine=false;syncGarage();audio.setActive(false);}
+bindDriveInterruptions(window,document,()=>{
+ // Do not steal focus from the destination window. Getting focus back is
+ // not consent to unpause; the driver's Resume button/Escape still works.
+ if(state==='driving')show('paused');else release();
+ if(state==='garage'&&engine){engine=false;syncGarage();audio.setActive(false);}
 });
 ui.scene.addEventListener('webglcontextlost',e=>{
  e.preventDefault();lost=true;cancelAnimationFrame(frameId);

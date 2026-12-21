@@ -40,7 +40,7 @@ test('season adapter controls scenery offsets and local elevation; chunks share 
  const options={index:0,mobile:true,season:'summer',road,terrain,point};
  const a=new Group(),b=new Group();
  assert.deepEqual(addScenery({...options,group:a}),addChunkScenery(b,options));
- assert.ok(a.children.length<=6);
+ assert.ok(a.children.length<=7);
  for(let i=0;i<a.children.length;i++){
    const m=a.children[i],n=b.children[i];
    assert.ok(m.isInstancedMesh&&n.isInstancedMesh);
