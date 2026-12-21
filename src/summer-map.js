@@ -5,7 +5,8 @@ import {getSummerAssets,summerLandscape} from './summer-assets.js';
 import {addScenery} from './scenery.js';
 import {stopSite} from './route-stops.js';
 import {createSummerRoadPaint} from './summer-road-paint.js';
-import {addRoadsidePond,openPondGround,pondShoreTint,pondSeamHeight,pondSite,pondTerrain} from './roadside-pond.js';
+import {cultivated,farmlandMaterial,fieldCoordinates,fieldForTile} from './farmland.js';
+import {addRoadsidePond,openPondGround,pondRadius,pondShoreTint,pondSeamHeight,pondSite,pondTerrain} from './roadside-pond.js';
 
 const TAU=Math.PI*2;
 const clamp=(v)=>Math.max(0,Math.min(1,v));
@@ -16,6 +17,7 @@ const palette={
  row:col(0x887344),gravel:col(0x908679),reedBank:col(0x776b4d)
 };
 const terrainMat=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.97,side:T.DoubleSide});
+const cropMat=farmlandMaterial(terrainMat);
 const roadMat=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.86,side:T.DoubleSide});
 const natural=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.94,side:T.DoubleSide});
 const brushMat=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:1,side:T.DoubleSide});
@@ -23,8 +25,8 @@ const dummy=new T.Object3D();
 const rows=40;
 const roadCols=[-1,-.97,-.89,-.75,-.53,-.34,-.17,0,.17,.34,.53,.75,.89,.97,1];
 const vergeCols=[0,.34,.64,1,1.55,2.4,3.8,5.9,8.2,12,16,21,28,37,48,62,81,98];
-function ribbon(start,columns,isRoad,point,side=1,pond=null,ground=terrain){
- const coords=[],rgb=[],uv=[],indices=[];
+function ribbon(start,columns,isRoad,point,side=1,pond=null,ground=terrain,field=null){
+ const coords=[],rgb=[],uv=[],indices=[],crop=[];
  const p=new T.Color(),stop=!isRoad&&side===1?stopSite(start/CHUNK,'summer'):null;
  function sample(s,col,h=road(s)){
    const x=isRoad?col*h.width*.5:side*(col+h.width*.5+.000009);
@@ -38,6 +40,10 @@ function ribbon(start,columns,isRoad,point,side=1,pond=null,ground=terrain){
      const v=columns[j];
      const x=isRoad?v*h.width*.5:side*(v+h.width*.5);
      coords.push(...sample(s,v,h));uv.push(x*.21,(s-start)*.25);
+     if(field){
+       const pondClear=pond?clamp((pondRadius(pond,s,x)-1.12)/.24):1;
+       crop.push(...fieldCoordinates(field,s,x,h,pondClear));
+     }
      if(isRoad){
        const track=Math.exp(-((Math.abs(v)-.47)**2)/.049);
        p.copy(palette.asphalt).lerp(palette.wheel,.53*track)
@@ -64,6 +70,7 @@ function ribbon(start,columns,isRoad,point,side=1,pond=null,ground=terrain){
  const g=new T.BufferGeometry();
  for(const [name,values,size] of [['position',coords,3],['color',rgb,3],['uv',uv,2]])
     g.setAttribute(name,new T.Float32BufferAttribute(values,size));
+ if(field)g.setAttribute('ndField',new T.Float32BufferAttribute(crop,4));
  g.setIndex(indices);g.computeVertexNormals();
  // Both left and right strips have a consistent winding and shared end slopes.
  const normals=g.getAttribute('normal');
@@ -77,7 +84,7 @@ function ribbon(start,columns,isRoad,point,side=1,pond=null,ground=terrain){
      normals.setXYZ(i*columns.length+j,nx/mag,ny/mag,nz/mag);
    }
  }
- const mesh=new T.Mesh(g,isRoad?roadMat:terrainMat);mesh.receiveShadow=true;return mesh;
+ const mesh=new T.Mesh(g,isRoad?roadMat:field?cropMat:terrainMat);mesh.receiveShadow=true;return mesh;
 }
 function batch(group,geometry,mat,list,shadow=false){
  if(!list.length)return;
@@ -94,6 +101,7 @@ export function createSummerChunk(index,mobile,texture){
  const start=index*CHUNK,rng=seeded(index*1345+678),group=new T.Group(),summerAssets=getSummerAssets();
  if(texture&&!roadMat.map){roadMat.map=texture;roadMat.needsUpdate=true;}
  const ox=road(start).x,oz=-start,pond=pondSite(index,'summer',road,terrain);
+ const field=fieldForTile(index,road,summerLandscape);
  const ground=pond?(s,o,h)=>pondTerrain(pond,s,o,terrain,road,h):terrain;
  const point=(s,o,y,h=road(s))=>{const [x,v,z]=worldPoint(s,o,y,h);return [x-ox,v,z-oz];};
  group.add(ribbon(start,roadCols,true,point));
@@ -101,7 +109,7 @@ export function createSummerChunk(index,mobile,texture){
    const basin=pond?.side===side?pond:null;
    // Refine only beyond the drivable verge and only for the affected tile.
    const cols=basin?[...vergeCols,32,40,44,52,56,60,67,72,76].sort((a,b)=>a-b):vergeCols;
-   group.add(ribbon(start,side<0?[...cols].reverse():cols,false,point,side,basin,ground));
+   group.add(ribbon(start,side<0?[...cols].reverse():cols,false,point,side,basin,ground,field?.side===side?field:null));
  }
  const birch=[[],[]],pine=[],farBirch=[],farPine=[],grass=[],houses=[[],[],[]];
  const tones=[0xe8ecdc,0xf5ebd0,0xd7e3ce,0xdde8dd];
@@ -117,12 +125,13 @@ export function createSummerChunk(index,mobile,texture){
      const item=[...point(s,o,ground(s,o,h),h),wide,height,wide,yaw,tones[Math.floor(rng()*tones.length)]];
      const near=dist<(mobile?19:31);
      const cluster=rng()<.24+bio.grove*.61?(near?birch[rng()<.54?0:1]:farBirch):(near?pine:farPine);
-     if(openPondGround(pond,s,o))cluster.push(item);
+     if(openPondGround(pond,s,o)&&cultivated(field,s,o)<.61)cluster.push(item);
    }
    for(let j=0;j<(mobile?24:42);j++){
      const s=start+rng()*CHUNK,h=road(s),dist=1.15+rng()**2*9.5,o=side*(h.width*.5+dist);
      const a=.23+rng()*.50;
-     grass.push([...point(s,o,ground(s,o,h)-.025,h),a,a,a,rng()*TAU]);
+     const tuft=[...point(s,o,ground(s,o,h)-.025,h),a,a,a,rng()*TAU];
+     if(cultivated(field,s,o)<.80)grass.push(tuft);
    }
    for(const at of [15,43,69]){
      const s=start+at,bio=summerLandscape(s,side);

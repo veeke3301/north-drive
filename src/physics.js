@@ -1,10 +1,21 @@
 import {sampleRoad} from './road.js';
 import {DEFAULT_VEHICLE_ID,getVehicle} from './vehicles.js';
+import {exteriorSpec} from './exterior-specs.js';
 export const MASS=getVehicle(DEFAULT_VEHICLE_ID).mass;
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
 const smooth=(a,b,k)=>a+(b-a)*k;
 const TAU=Math.PI*2;
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+// A tire crosses the shoulder over its contact patch and the loose edge
+// material. During that crossing each axle retains grip from its other tire.
+const shoulderBlend=.22;
+function outsideTire(offset,edge){
+ const q=clamp((Math.abs(offset)-edge+shoulderBlend)/(2*shoulderBlend),0,1);
+ return q*q*(3-2*q);
+}
+function outsideAxle(offset,span,edge){
+ return (outsideTire(offset-span,edge)+outsideTire(offset+span,edge))*.5;
+}
 export function createCar(vehicleId=DEFAULT_VEHICLE_ID){
  const profile=getVehicle(vehicleId);
  return {vehicleId:profile.id,s:0,offset:1.55,yaw:0,v:0,vy:0,omega:0,steer:0,gear:1,rpm:profile.idleRpm,speed:0,
@@ -21,9 +32,15 @@ export function stepCar(c,input,dt,road=sampleRoad(c.s)){
  const h=Math.min(dt,0.05);
  const t=clamp(Number(input.throttle)||0,0,1), brake=clamp(Number(input.brake)||0,0,1);
  const hand=Boolean(input.handbrake), target=clamp(Number(input.steer)||0,-1,1);
- const off=Math.abs(c.offset)>road.width/2+0.30;
- const grip=off?(road.offGrip??.31):(road.grip ?? ({asphalt:0.79,snow:0.43,ice:0.28})[road.surface] ?? 0.55);
- c.surface=off?(road.offSurface??'snow'):road.surface??'asphalt';
+ const edge=road.width/2;
+ const roadGrip=road.grip??({asphalt:.79,snow:.43,ice:.28})[road.surface]??.55,offGrip=road.offGrip??.31;
+ const {frontTrack,rearTrack}=exteriorSpec(c.vehicleId);
+ const ax=Math.sin(c.yaw), tangent=Math.cos(c.yaw),span=Math.abs(tangent)*.5;
+ const frontOff=outsideAxle(c.offset+LF*ax,frontTrack*span,edge);
+ const rearOff=outsideAxle(c.offset-LR*ax,rearTrack*span,edge);
+ const frontGrip=smooth(roadGrip,offGrip,frontOff),rearGrip=smooth(roadGrip,offGrip,rearOff);
+ // Keep the existing single label and audio choice; the physics is per axle.
+ c.surface=Math.abs(c.offset)>edge+.30?(road.offSurface??'snow'):road.surface??'asphalt';
  c.steer=smooth(c.steer,target,1-Math.exp(-h*(target===0?10:7)));
  c.reverseHold=brake>0.7 && t<0.05 && Math.abs(c.v)<0.36 ? c.reverseHold+h : 0;
  if(c.gear!==-1 && c.reverseHold>0.4) c.gear=-1;
@@ -43,11 +60,12 @@ export function stepCar(c,input,dt,road=sampleRoad(c.s)){
  const torqueCurve=p.engine==='v8-turbo'? .89+.11*pulse : p.engine==='i6-turbo'?
    .62+.38*clamp((c.rpm-900)/2900,0,1) : p.engine==='i4'? .64+.36*pulse : .72+.28*pulse;
  const drive=(c.shiftTime>0?0.14:1)*dir*gas*p.torqueNm*torqueCurve*ratio*p.efficiency/p.wheelRadius;
- const drag=(c.v*p.aero*Math.abs(c.v))+Math.sign(c.v)*(off?260:p.rollingResistance)*Math.min(1,Math.abs(c.v)*5);
+ const drag=(c.v*p.aero*Math.abs(c.v))+Math.sign(c.v)*smooth(p.rollingResistance,260,(frontOff+rearOff)*.5)*Math.min(1,Math.abs(c.v)*5);
  const massScale=mass/MASS;
  const frontN=clamp(mass*9.81*LR/WB-mass*c.accel*p.cgHeight/WB,4400*massScale,12100*massScale);
  const rearN=mass*9.81-frontN;
- const maxF=frontN*grip,maxR=rearN*grip;
+ const maxF=frontN*frontGrip,maxR=rearN*rearGrip;
+ const grip=frontGrip===rearGrip?frontGrip:(maxF+maxR)/(mass*9.81);
  const moving=Math.sign(c.v || dir);
  const frontDrive=drive*p.frontDrive,rearDrive=drive*(1-p.frontDrive);
  const sensitivity=Number.isFinite(input.steeringSensitivity)?clamp(input.steeringSensitivity,.55,1.35):1;
@@ -70,8 +88,8 @@ export function stepCar(c,input,dt,road=sampleRoad(c.s)){
  // full sideways force (and its backward projection must not pin the car).
  const rolling=clamp(speed/4.5,0,1);
  const lateralContact=rolling*rolling*(3-2*rolling);
- const fTurn=lateralContact*Math.tanh(slipF*(grip<.48?9.8:12.0));
- const rTurn=lateralContact*(1-.72*c.driftBlend)*Math.tanh(slipR*(grip<.48?8.2:11.0));
+ const fTurn=lateralContact*Math.tanh(slipF*smooth(roadGrip<.48?9.8:12,offGrip<.48?9.8:12,frontOff));
+ const rTurn=lateralContact*(1-.72*c.driftBlend)*Math.tanh(slipR*smooth(roadGrip<.48?8.2:11,offGrip<.48?8.2:11,rearOff));
  // Share each tire's friction budget between longitudinal and lateral
  // effort. Saturated throttle no longer switches rear lateral grip to zero.
  const fScale=maxF/Math.max(1,Math.hypot(fRequest,fTurn));
@@ -102,8 +120,8 @@ export function stepCar(c,input,dt,road=sampleRoad(c.s)){
    const correction=clamp((desiredYaw-c.omega)*p.yawInertia*4,-budget,budget)*assist;
    c.omega=clamp(c.omega+h*(torque+correction)/p.yawInertia,-2.5,2.5);
  }
- const fwd=c.v*Math.cos(c.yaw)-c.vy*Math.sin(c.yaw);
- const lateral=c.v*Math.sin(c.yaw)+c.vy*Math.cos(c.yaw);
+ const fwd=c.v*tangent-c.vy*ax;
+ const lateral=c.v*ax+c.vy*tangent;
  const ds=h*fwd/Math.hypot(1,road.slope??0);
  c.yaw=wrap(c.yaw+h*c.omega-(road.curve??0)*ds*Math.hypot(1,road.slope??0));
  c.s+=ds;c.offset+=h*lateral;
