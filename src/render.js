@@ -2,6 +2,8 @@ import * as T from 'three';
 import {CHUNK,sampleRoad,worldPoint,terrainElevation,seeded} from './road.js';
 import {vegetation,winterBiome} from './vegetation.js';
 import {qualityProfile} from './preferences.js';
+import {makeGarageModel} from './garage-models.js';
+import {createShowroom} from './showroom.js';
 import {chunkOrigin,planChunkWindow} from './road-stream.js';
 
 const PI=Math.PI, TAU=2*PI, clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
@@ -294,23 +296,23 @@ function makeCar(){
      const bulb=mesh(cyl,frontLamp,[x*side,.737,-2.32],[.075,.060,.075]);bulb.rotation.x=-PI/2;car.add(bulb);
    }
    for(let z of [-1.40,1.37]){
-     const hub=new T.Group(), tire=new T.Group();
+     const hub=new T.Group(), tire=new T.Group(), face=-side;
      hub.position.set(.82*side,.344,z);tire.rotation.z=PI/2;
-     tire.add(mesh(wheelTire,rubber,[0,0,0],[1,1,1],true),mesh(cyl,silver,[0,.126*side,0],[.235,.035,.235]),mesh(cyl,dark,[0,.147*side,0],[.174,.012,.174]));
+     tire.add(mesh(wheelTire,rubber,[0,0,0],[1,1,1],true),mesh(cyl,silver,[0,.126*face,0],[.235,.035,.235]),mesh(cyl,dark,[0,.147*face,0],[.174,.012,.174]));
      for(let k=0;k<10;k++){
-       const a=k*(PI*2/10), spoke=block(.045,.018,.14,Math.sin(a)*.107,.159*side,Math.cos(a)*.107,silver);
+       const a=k*(PI*2/10), spoke=block(.045,.018,.14,Math.sin(a)*.107,.159*face,Math.cos(a)*.107,silver);
        spoke.rotation.y=a;tire.add(spoke);
      }
-     tire.add(mesh(cyl,silver,[0,.17*side,0],[.063,.045,.063]));
+     tire.add(mesh(cyl,silver,[0,.17*face,0],[.063,.045,.063]));
      hub.add(tire);car.add(hub);wheels.push({hub,tire,front:z<0,angle:0});
    }
  }
- return {car,wheels};
+ return {car,wheels,paint:carPaint,lamps:[frontLamp],tail:tailLamp,lightX:.63,lightY:.737,lightZ:-2.32};
 }
 function makeCockpit(){
- const cockpit=new T.Group();
+ const cockpit=new T.Group(),cockpitPaint=carPaint.clone();
  const cabin=m(0x202a33,.94), trim=m(0x36434b,.84);
- cockpit.add(loft([[-2.25,.78,.70,.78],[-1.42,.84,.72,.86],[-.83,.88,.77,.95]],carPaint),
+ cockpit.add(loft([[-2.25,.78,.70,.78],[-1.42,.84,.72,.86],[-.83,.88,.77,.95]],cockpitPaint),
    block(1.67,.17,.41,0,.98,-.75,cabin),
    block(1.67,.10,.045,0,1.052,-.59,trim),
    block(.63,.145,.29,-.39,1.075,-.59,cabin),
@@ -355,7 +357,7 @@ function makeCockpit(){
    }
    ctx.fillStyle='#f6b083';ctx.font='24px sans-serif';ctx.textAlign='center';ctx.fillText(s.gear<0?'R':s.gear,192,87);tx.needsUpdate=true;
  };
- return {cockpit,wheelRotor,instruments};
+ return {cockpit,wheelRotor,instruments,cockpitPaint};
 }
 
 export function createView(canvas,options={}){
@@ -375,8 +377,45 @@ export function createView(canvas,options={}){
  sun.shadow.camera.top=30;sun.shadow.camera.bottom=-24;sun.shadow.camera.far=115;sun.shadow.bias=-.0002;sun.shadow.normalBias=.08;
  if(!asphalt.map){asphalt.map=asphaltTexture();asphalt.needsUpdate=true;}
  if(!ground.bumpMap){ground.bumpMap=snowRelief();ground.bumpScale=.058;ground.needsUpdate=true;}
- const {car,wheels}=makeCar(), {cockpit,wheelRotor,instruments}=makeCockpit();
+ const modelCache=new Map([['e34',makeCar()]]),{cockpit,wheelRotor,instruments,cockpitPaint}=makeCockpit();
+ let rig=modelCache.get('e34'),car=rig.car,wheels=rig.wheels,showroom=null,garageWasOpen=false;
+ const headRest=new WeakMap(),tailRest=new WeakMap();
+ let rigID='e34',garageView=null;
  scene.add(car,cockpit);
+ function setVehicle(id,hex){
+   let model=modelCache.get(id);
+   if(!model){model=makeGarageModel(id);modelCache.set(id,model);}
+   if(rig!==model){
+     rig.car.removeFromParent();rig=model;rigID=id;car=rig.car;wheels=rig.wheels;
+     scene.add(car);lastView='';
+   }
+   rig.paint.color.setHex(hex);cockpitPaint.color.copy(rig.paint.color);
+ }
+ function carLights(lights,garage){
+   for(const mat of rig.lamps){
+      if(!headRest.has(mat))headRest.set(mat,mat.emissiveIntensity);
+      mat.emissiveIntensity=garage?(lights?3.7:.062):headRest.get(mat);
+   }
+   if(!tailRest.has(rig.tail))tailRest.set(rig.tail,rig.tail.emissiveIntensity);
+   rig.tail.emissiveIntensity=garage?(lights?.96:.045):tailRest.get(rig.tail);
+ }
+ function garageFrame({yaw,pitch,zoom,lights}){
+   garageView={yaw,pitch,zoom,lights};
+   if(!showroom)showroom=createShowroom(gl,mobile);
+   if(car.parent!==showroom.scene)showroom.scene.add(car);
+   car.visible=true;car.position.set(0,.006,0);car.rotation.set(0,0,0);
+   for(const w of wheels){w.hub.rotation.set(0,0,0);w.tire.rotation.x=0;w.angle=0;}
+   carLights(lights,true);showroom.setLights(lights,rig);
+   const garageCam=showroom.cam,portrait=vw/vh<.97;
+   garageCam.aspect=vw/vh;
+   garageCam.fov=portrait?54:42;
+   garageCam.setViewOffset(vw,vh,0,Math.round(vh*(portrait?.12:.125)),vw,vh);
+   const radius=zoom*(portrait?1.34:1);
+   garageCam.position.set(Math.sin(yaw)*Math.cos(pitch)*radius,.67+Math.sin(pitch)*radius,Math.cos(yaw)*Math.cos(pitch)*radius);
+   garageCam.lookAt(0,.62,0);
+   garageWasOpen=true;gl.render(showroom.scene,garageCam);
+ }
+ 
  const chunks=new Map();
  const sprite=snowSprite(),data=seeded(1914),count=mobile?89:152,flakes=new Float32Array(count*3),vals=[];
  for(let i=0;i<count;i++)vals.push([data()*2-1,data(),data()*2-1,.40+data()*.81]);
@@ -408,7 +447,10 @@ export function createView(canvas,options={}){
    snowGeo.setDrawRange(0,Math.floor(count*profile.snow));resize();
  }
  resize();window.addEventListener('resize',resize);
- function frame(state,view,elapsed,dt,menu=false){
+ function frame(state,view,elapsed,dt,menu=false,garage=null){
+   if(garage){garageFrame(garage);return;}
+   if(garageWasOpen||car.parent!==scene){scene.add(car);garageWasOpen=false;lastView='';}
+   garageView=null;carLights(false,false);
    const h=sampleRoad(state.s), rise=terrainElevation(state.s,state.offset);
    let [x,y,z]=worldPoint(state.s,state.offset,rise,h);
    const plan=planChunkWindow(state.s,state.v,chunks,mobile,originIndex);
@@ -504,9 +546,10 @@ export function createView(canvas,options={}){
  }
  function getDiagnostics(){
    return {chunks:[...chunks.keys()].sort((a,b)=>a-b), origin:[originX,originZ],
-     originIndex, window:lastPlan&&[lastPlan.first,lastPlan.last],
+     originIndex,window:lastPlan&&[lastPlan.first,lastPlan.last],
+     garage:garageView&&{...garageView,vehicle:rigID,paintHex:rig.paint.color.getHex(),spots:showroom.spots.map(x=>x.intensity)},
      geometries:gl.info.memory.geometries, drawCalls:gl.info.render.calls,
      triangles:gl.info.render.triangles};
  }
- return {frame,getDiagnostics,setSettings};
+ return {frame,getDiagnostics,setSettings,setVehicle};
 }

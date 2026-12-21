@@ -5,6 +5,8 @@ import {createCar,resetCar,stepCar} from './physics.js';
 import {sampleRoad} from './road.js';
 import {DEFAULT_PREFERENCES,normalizePreferences,readPreferences,writePreferences,qualityProfile} from './preferences.js';
 import {initPwa} from './pwa.js';
+import {getVehicle,VEHICLES} from './vehicles.js';
+import {readGarage,writeGarage,PAINTS,selectedPaint,wheelOrbit,wheelZoom} from './garage.js';
 
 const by=id=>document.getElementById(id);
 const ui=Object.fromEntries(['drive','scene','hud','speed','gear','rpm','distance','trip-time','surface','tach-fill','menu','pause-menu','unsupported','start','pause','camera','camera-name','mute','resume','restart','reset-position','exit','retry','touch-wheel','menu-settings','pause-settings','settings-dialog','settings-close','settings-reset','settings-save-status','setting-haptics-row'].map(id=>[id,by(id)]));
@@ -18,7 +20,8 @@ const store=()=>{try{return window.localStorage;}catch{return null;}};
 const getSetting=(k,fb)=>{try{return store()?.getItem('north-drive.'+k)??fb;}catch{return fb;}};
 const saveSetting=(k,v)=>{try{store()?.setItem('north-drive.'+k,v);}catch{ /* storage may be disabled */ }};
 let prefs=readPreferences(store());
-let car=createCar(),state='menu',returnState='menu',settingsTrigger=null;
+let garage=readGarage(store());
+let car=createCar(garage.vehicle),state='menu',returnState='menu',settingsTrigger=null;
 let camera=getSetting('camera','chase')==='cockpit'?'cockpit':'chase',muted=getSetting('muted','0')==='1';
 let view, frameId, last=performance.now(), elapsed=0, accumulator=0, uiLast=-1, audioLast=0, lost=false;
 let wheelPointer=null,wheelAim=0,wheelValue=0;
@@ -26,6 +29,116 @@ const wheel=ui['touch-wheel'],settings=ui['settings-dialog'];
 const keys={KeyW:'throttle',ArrowUp:'throttle',KeyS:'brake',ArrowDown:'brake',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'handbrake'};
 const STEP=1/120,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const turnLimit=1.99;
+const garageIds=['garage-panel','garage-orbit','garage-back','garage-zoom-in','garage-zoom-out','garage-vehicles',
+ 'garage-color','garage-color-swatch','garage-lights','garage-engine','garage-start','garage-note',
+ 'garage-model-index','garage-model-name','garage-model-variant','garage-model-drive','garage-model-power','garage-model-weight','menu-garage','menu-car-label','menu-car-drive'];
+const g=Object.fromEntries(garageIds.map(id=>[id,by(id)]));
+const orbit=g['garage-orbit'],driveLabel={RWD:'Задний',FWD:'Передний',AWD:'Полный'};
+const catalogLabels={e34:'BMW E34',priora:'LADA Priora',f90:'BMW F90',jzx100:'Toyota JZX100',w212:'Mercedes W212'};
+const baseNote='Предварительные модели и характеристики игры, не точные копии.';
+let orbitView={yaw:2.33,pitch:.225,zoom:6.16},orbitPointer=null,lights=false,engine=false,previewCar=car;
+for(const info of VEHICLES){
+ const b=document.createElement('button');b.type='button';b.dataset.vehicle=info.id;
+ b.textContent=catalogLabels[info.id]||info.name;b.setAttribute('aria-label',info.name);
+ g['garage-vehicles'].append(b);
+}
+for(const [id,p] of Object.entries(PAINTS)){
+ const opt=document.createElement('option');opt.value=id;opt.textContent=p.name;g['garage-color'].append(opt);
+}
+const vehicleButtons=[...g['garage-vehicles'].querySelectorAll('[data-vehicle]')];
+const selectedInfo=()=>getVehicle(garage.vehicle);
+function syncGarage(){
+ const info=selectedInfo(), paintId=selectedPaint(garage), selected=PAINTS[paintId];
+ const ord=VEHICLES.indexOf(info)+1;
+ const order=n=>String(n).padStart(2,'0');
+ ui.drive.dataset.vehicle=info.id;ui.drive.dataset.paint=paintId;
+ g['garage-panel'].dataset.vehicle=info.id;g['garage-panel'].dataset.paint=paintId;
+ g['garage-panel'].dataset.lights=String(lights);g['garage-panel'].dataset.engine=String(engine);
+ g['menu-car-label'].textContent=info.name;
+ g['menu-car-drive'].textContent=driveLabel[info.drive]+' привод';
+ g['garage-model-index'].textContent=order(ord)+' / '+order(VEHICLES.length);
+ g['garage-model-name'].textContent=info.name;g['garage-model-variant'].textContent=info.variant;
+ g['garage-model-drive'].textContent=driveLabel[info.drive];
+ g['garage-model-power'].textContent=info.powerHp;g['garage-model-weight'].textContent=info.mass;
+ g['garage-color'].value=paintId;
+ g['garage-color-swatch'].style.backgroundColor='#'+selected.color.toString(16).padStart(6,'0');
+ g['garage-lights'].setAttribute('aria-pressed',String(lights));
+ g['garage-engine'].setAttribute('aria-pressed',String(engine));
+ for(const b of vehicleButtons)b.setAttribute('aria-pressed',String(b.dataset.vehicle===info.id));
+ view?.setVehicle(info.id,selected.color);audio.setVehicle(info);
+}
+function syncOrbit(){
+ orbit.dataset.yaw=orbitView.yaw.toFixed(3);
+ orbit.dataset.pitch=orbitView.pitch.toFixed(3);
+ orbit.dataset.zoom=orbitView.zoom.toFixed(3);
+}
+function garageSave(){
+ const ok=writeGarage(store(),garage);
+ g['garage-note'].textContent=ok?baseNote:baseNote+' Браузер заблокировал сохранение выбора.';
+}
+function openGarage(){
+ if(state!=='menu')return;
+ orbitView={yaw:2.33,pitch:.225,zoom:6.16};lights=false;engine=false;
+ previewCar=createCar(garage.vehicle);syncOrbit();syncGarage();
+ show('garage');g['garage-back'].focus({preventScroll:true});
+}
+function exitGarage(){
+ if(state!=='garage')return;
+ engine=false;lights=false;syncGarage();show('menu');
+ g['menu-garage'].focus({preventScroll:true});
+}
+function changeZoom(delta){orbitView=wheelZoom(orbitView,delta);syncOrbit();}
+for(const b of vehicleButtons)b.addEventListener('click',()=>{
+ if(state!=='garage'||b.dataset.vehicle===garage.vehicle)return;
+ garage={...garage,vehicle:b.dataset.vehicle};previewCar=createCar(garage.vehicle);
+ syncGarage();garageSave();
+});
+g['garage-color'].addEventListener('change',()=>{
+ const id=g['garage-color'].value;
+ if(!Object.hasOwn(PAINTS,id))return;
+ garage={...garage,paint:{...garage.paint,[garage.vehicle]:id}};
+ syncGarage();garageSave();
+});
+g['menu-garage'].addEventListener('click',openGarage);
+g['garage-back'].addEventListener('click',exitGarage);
+g['garage-zoom-in'].addEventListener('click',()=>changeZoom(-.55));
+g['garage-zoom-out'].addEventListener('click',()=>changeZoom(.55));
+g['garage-lights'].addEventListener('click',()=>{lights=!lights;syncGarage();});
+g['garage-engine'].addEventListener('click',()=>{
+ const supported=Boolean(window.AudioContext||window.webkitAudioContext);
+ if(!supported){g['garage-note'].textContent='Этот браузер не поддерживает звук мотора.';return;}
+ if(!engine&&(muted||prefs.volume===0||prefs.engine===0)){
+   g['garage-note'].textContent='Сейчас мотор приглушён: проверьте звук и громкость двигателя в параметрах.';return;
+ }
+ engine=!engine;g['garage-note'].textContent=baseNote;
+ if(engine)audio.unlock();
+ syncGarage();audio.setActive(engine);
+ if(engine){const info=selectedInfo();audio.update({...previewCar,rpm:info.idleRpm}, {throttle:0},false);}
+});
+g['garage-start'].addEventListener('click',begin);
+orbit.addEventListener('pointerdown',e=>{
+ if(e.pointerType==='mouse'&&e.button!==0)return;
+ if(orbitPointer)return;
+ orbitPointer={id:e.pointerId,x:e.clientX,y:e.clientY};orbit.classList.add('dragging');
+ try{orbit.setPointerCapture(e.pointerId);}catch{ /* no capture for synthetic events */ }
+});
+orbit.addEventListener('pointermove',e=>{
+ if(!orbitPointer||e.pointerId!==orbitPointer.id)return;
+ orbitView=wheelOrbit(orbitView,e.clientX-orbitPointer.x,e.clientY-orbitPointer.y);
+ orbitPointer.x=e.clientX;orbitPointer.y=e.clientY;syncOrbit();
+});
+for(const t of ['pointerup','pointercancel','lostpointercapture'])orbit.addEventListener(t,e=>{
+ if(orbitPointer?.id!==e.pointerId)return;orbitPointer=null;orbit.classList.remove('dragging');
+});
+orbit.addEventListener('wheel',e=>{e.preventDefault();changeZoom(clamp(e.deltaY*.004,-.55,.55));},{passive:false});
+orbit.addEventListener('keydown',e=>{
+ if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','=','-'].includes(e.key))return;
+ e.preventDefault();
+ if(e.key==='+'||e.key==='=')changeZoom(-.39);
+ else if(e.key==='-')changeZoom(.39);
+ else {orbitView=wheelOrbit(orbitView,e.key==='ArrowLeft'?21:e.key==='ArrowRight'?-21:0,e.key==='ArrowUp'?15:e.key==='ArrowDown'?-15:0);syncOrbit();}
+});
+
 
 function input(){
  const vals=new Set(contacts.values());
@@ -111,12 +224,13 @@ function show(next){
  ui.menu.hidden=state!=='menu'&&!(state==='settings'&&returnState==='menu');
  ui['pause-menu'].hidden=state!=='paused';
  ui.unsupported.hidden=state!=='unsupported';
+ g['garage-panel'].hidden=state!=='garage';
  if(state!=='driving'){release();accumulator=0;}
  if(state==='menu'||state==='paused')ui.drive.classList.remove('hud-hidden');
- audio.setActive(state==='driving');
+ audio.setActive(state==='driving'||(state==='garage'&&engine));
 }
 function begin(){
- car=createCar();uiLast=-1;
+ engine=false;lights=false;syncGarage();car=createCar(garage.vehicle);uiLast=-1;
  audio.unlock();show('driving');
  if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
  drawHud();
@@ -176,7 +290,7 @@ ui.start.addEventListener('click',begin);
 ui.pause.addEventListener('click',pause);
 ui.resume.addEventListener('click',pause);
 ui.restart.addEventListener('click',begin);
-ui.exit.addEventListener('click',()=>{car=createCar();show('menu');ui.start.focus({preventScroll:true});});
+ui.exit.addEventListener('click',()=>{car=createCar(garage.vehicle);show('menu');ui.start.focus({preventScroll:true});});
 ui['reset-position'].addEventListener('click',()=>{resetCar(car);drawHud();pause();});
 ui.camera.addEventListener('click',toggleCamera);
 ui.mute.addEventListener('click',toggleMute);
@@ -184,6 +298,7 @@ ui.retry.addEventListener('click',()=>location.reload());
 window.addEventListener('keydown',e=>{
  if(e.ctrlKey||e.metaKey||e.altKey||state==='unsupported')return;
  if(state==='settings'){if(e.key==='Escape'&&typeof settings.showModal!=='function')closeSettings();return;}
+ if(state==='garage'){if(e.key==='Escape'){e.preventDefault();exitGarage();}return;}
  if(state==='menu')return;
  if((keys[e.code]&&state==='driving')||['Escape','KeyC','KeyM','KeyR','KeyH'].includes(e.code)){
    e.preventDefault();
@@ -199,7 +314,10 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('keyup',e=>{held.delete(e.code);});
 window.addEventListener('blur',release);
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='driving')pause();});
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden&&state==='driving')pause();
+ if(document.hidden&&state==='garage'&&engine){engine=false;syncGarage();audio.setActive(false);}
+});
 ui.scene.addEventListener('webglcontextlost',e=>{
  e.preventDefault();lost=true;cancelAnimationFrame(frameId);
  if(state==='settings')closeSettings();
@@ -216,12 +334,12 @@ function drawHud(){
  const seconds=Math.floor(car.time);
  const part=n=>String(n).padStart(2,'0');
  ui['trip-time'].textContent=(seconds>=3600?part(Math.floor(seconds/3600))+':':'')+part(Math.floor(seconds/60)%60)+':'+part(seconds%60);
- ui['tach-fill'].style.transform='scaleX('+Math.min(1,car.rpm/7500)+')';
+ ui['tach-fill'].style.transform='scaleX('+Math.min(1,car.rpm/getVehicle(car.vehicleId).redline)+')';
 }
 function loop(now){
  if(lost)return;
  const dt=Math.max(0,Math.min((now-last)/1000,.080));last=now;
- if(state==='menu'||state==='driving')elapsed+=dt;
+ if(state==='menu'||state==='driving'||state==='garage')elapsed+=dt;
  if(state==='driving'){
    if(!wheelPointer&&wheelValue){wheelValue*=Math.exp(-dt*12);if(Math.abs(wheelValue)<.005)wheelValue=0;paintWheel();}
    const a=input();accumulator+=dt;
@@ -229,10 +347,13 @@ function loop(now){
    if(elapsed-uiLast>.050){drawHud();uiLast=elapsed;}
    if(elapsed-audioLast>.035){audio.update(car,a,camera==='cockpit');audioLast=elapsed;}
  }
- try {view.frame(car,camera,elapsed,dt,state==='menu'||(state==='settings'&&returnState==='menu'));}
+ if(state==='garage'&&engine&&elapsed-audioLast>.05){
+   const info=selectedInfo();audio.update({...previewCar,rpm:info.idleRpm+Math.sin(elapsed*2.7)*16}, {throttle:0},false);audioLast=elapsed;
+ }
+ try {view.frame(car,camera,elapsed,dt,state==='menu'||(state==='settings'&&returnState==='menu'),state==='garage'?{...orbitView,lights}:null);}
  catch(e){console.error(e);if(state==='settings')closeSettings();show('unsupported');return;}
  frameId=requestAnimationFrame(loop);
 }
-syncView();applyPreferences();drawHud();initPwa();
-try {view=createView(ui.scene,prefs);frameId=requestAnimationFrame(loop);}
+syncView();applyPreferences();syncGarage();syncOrbit();drawHud();initPwa();
+try {view=createView(ui.scene,prefs);syncGarage();frameId=requestAnimationFrame(loop);}
 catch(e){console.error(e);show('unsupported');}

@@ -56,13 +56,44 @@
      <div class="home-actions">
       <button id="start" type="button">НАЧАТЬ ПОЕЗДКУ <span aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" focusable="false"><path d="M3.5 12.5 12 4M5.5 4H12v6.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
       <button id="menu-settings" type="button" class="glass menu-option"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false"><path stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M3 5h14M3 10h14M3 15h14M7 3v4m6 1v4m-5 1v4"/></svg>Параметры</button>
+      <button id="menu-garage" type="button" class="glass menu-option"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" focusable="false" aria-hidden="true"><path d="M3 16V8l7-4 7 4v8M6 16v-5h8v5M6 13h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Гараж</button>
       <button id="pwa-install" type="button" class="glass menu-option" hidden>Установить игру</button>
      </div>
      <p id="pwa-install-info" class="install-note" role="status" hidden></p>
-     <dl class="spec"><div><dt>АВТОМОБИЛЬ</dt><dd>E34 · ЗАДНИЙ ПРИВОД</dd></div><div><dt>СБОРКА</dt><dd>ЭТАП 03 · РАННЯЯ ВЕРСИЯ</dd></div></dl>
+     <dl class="spec"><div><dt>АВТОМОБИЛЬ</dt><dd><span id="menu-car-label">BMW M5 E34</span> · <span id="menu-car-drive">ЗАДНИЙ ПРИВОД</span></dd></div><div><dt>СБОРКА</dt><dd>ЭТАП 04 · РАННЯЯ ВЕРСИЯ</dd></div></dl>
     </section>
     <div class="scene-card" aria-hidden="true"><span>01</span><div><small>ЗИМНИЙ МАРШРУТ</small><strong>Северный лес</strong></div></div>
    </div>
+   <section id="garage-panel" class="garage-panel" aria-labelledby="garage-heading" hidden>
+    <div id="garage-orbit" tabindex="0" role="group" aria-label="Обзор автомобиля. Перетащите пальцем или мышью. С клавиатуры: стрелки, плюс и минус." aria-describedby="garage-hint"></div>
+    <header class="garage-top">
+     <div><p class="overline"><i></i> NORTH DRIVE</p><h2 id="garage-heading">Гараж</h2></div>
+     <button id="garage-back" class="glass garage-back" type="button">В меню</button>
+    </header>
+    <span id="garage-hint" class="garage-hint">Потяните, чтобы повернуть камеру</span>
+    <div class="garage-zoom" aria-label="Приближение камеры">
+     <button id="garage-zoom-in" class="glass" type="button" aria-label="Приблизить камеру">+</button>
+     <button id="garage-zoom-out" class="glass" type="button" aria-label="Отдалить камеру">−</button>
+    </div>
+    <div class="garage-console">
+     <div class="garage-info">
+      <div class="garage-model"><p id="garage-model-index" class="overline">01 / 05</p><h3 id="garage-model-name">BMW M5 E34</h3><span id="garage-model-variant">3,8 л · рядная шестёрка</span></div>
+      <dl class="garage-stats" aria-label="Расчётные параметры автомобиля в игре">
+       <div><dt>ПРИВОД</dt><dd id="garage-model-drive">Задний</dd></div>
+       <div><dt>МОЩНОСТЬ</dt><dd><span id="garage-model-power">340</span> <small>л. с.</small></dd></div>
+       <div><dt>МАССА</dt><dd><span id="garage-model-weight">1730</span> <small>кг</small></dd></div>
+      </dl>
+     </div>
+     <div id="garage-vehicles" class="garage-vehicles" aria-label="Выбрать автомобиль"></div>
+     <div class="garage-controls">
+      <label class="garage-color"><span id="garage-color-swatch"></span><select id="garage-color" aria-label="Цвет кузова"></select></label>
+      <button id="garage-lights" class="glass" type="button" aria-pressed="false">Фары</button>
+      <button id="garage-engine" class="glass" type="button" aria-pressed="false">Мотор</button>
+      <button id="garage-start" class="action" type="button">На трассу</button>
+     </div>
+     <p id="garage-note" class="garage-note" role="status">Предварительные модели и характеристики игры, не точные копии.</p>
+    </div>
+   </section>
    <div id="pause-menu" class="overlay pause-overlay" hidden>
     <section class="pane pause-pane" aria-labelledby="pause-heading">
      <p class="overline"><i></i> СЕВЕРНЫЙ ЛЕС</p><h2 id="pause-heading">Пауза</h2>

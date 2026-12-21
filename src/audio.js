@@ -1,6 +1,14 @@
 const clamp=(a,b,c)=>Math.min(c,Math.max(b,a));
+const tones={
+ e34:[6,[.61,1,.72,.48,.21,.23,.18,.095,.07],[.80,.4,.75,.19,.15,.10,.08],.00,1],
+ priora:[4,[.38,.66,1,.71,.43,.27,.12,.19,.08],[.48,.46,.54,.27,.23,.13],.00,1.14],
+ f90:[8,[.83,.77,1,.48,.24,.31,.16,.12,.07],[.92,.72,.73,.32,.28,.14],.016,.86],
+ jzx100:[6,[.46,.79,1,.72,.58,.21,.18,.13,.06],[.69,.55,.69,.32,.24,.13],.026,1.07],
+ w212:[8,[1,.76,.53,.74,.36,.33,.23,.20,.10],[1,.55,.72,.36,.45,.25],.013,.72],
+};
 export function createAudio(){
- let ctx,master,motor,sub,throat,noise,grit,scrub,airFilter,wind,engineMix,ambientMix,muted=false,active=false, levels={volume:1,engine:1,environment:1};
+ let ctx,master,motor,sub,throat,noise,grit,scrub,airFilter,wind,engineMix,ambientMix,turboGain,makeWave,muted=false,active=false, levels={volume:1,engine:1,environment:1};
+ let configuration=tones.e34, current='e34';
  function setup() {
    const Context=window.AudioContext||window.webkitAudioContext;
    if(!Context)return;
@@ -9,14 +17,15 @@ export function createAudio(){
    engineMix=ctx.createGain();engineMix.gain.value=levels.engine;engineMix.connect(master);
    ambientMix=ctx.createGain();ambientMix.gain.value=levels.environment;ambientMix.connect(master);
    const comp=ctx.createDynamicsCompressor();comp.threshold.value=-16;comp.knee.value=20;master.connect(comp).connect(ctx.destination);
-   const wave=(amps)=>{
+   makeWave=(amps)=>{
      const re=new Float32Array(amps.length+1),im=new Float32Array(amps.length+1);
      amps.forEach((v,i)=>{re[i+1]=v*Math.sin(i*.68);im[i+1]=v*Math.cos(i*.68);});
      return ctx.createPeriodicWave(re,im);
    };
-   const engine=ctx.createOscillator(),exhaust=ctx.createOscillator();
-   engine.setPeriodicWave(wave([.61,1,.72,.48,.21,.23,.18,.095,.07]));
-   exhaust.setPeriodicWave(wave([.80,.4,.75,.19,.15,.10,.08]));
+   const engine=ctx.createOscillator(),exhaust=ctx.createOscillator(),turbo=ctx.createOscillator();
+   turbo.type='sine';turbo.frequency.value=670;turboGain=ctx.createGain();turboGain.gain.value=0;turbo.connect(turboGain).connect(engineMix);
+   engine.setPeriodicWave(makeWave(configuration[1]));
+   exhaust.setPeriodicWave(makeWave(configuration[2]));
    motor=ctx.createGain();motor.gain.value=.022;sub=ctx.createGain();sub.gain.value=.034;
    throat=ctx.createBiquadFilter();throat.type='lowpass';throat.frequency.value=485;throat.Q.value=.75;
    engine.connect(motor).connect(throat);exhaust.connect(sub).connect(throat);throat.connect(engineMix);
@@ -30,8 +39,8 @@ export function createAudio(){
    scrub=ctx.createGain();scrub.gain.value=0;src.connect(slipFilter).connect(scrub).connect(ambientMix);
    airFilter=ctx.createBiquadFilter();airFilter.type='lowpass';airFilter.frequency.value=425;
    wind=ctx.createGain();wind.gain.value=0;src.connect(airFilter).connect(wind).connect(ambientMix);
-   engine.start();exhaust.start();src.start();
-   return {engine,exhaust};
+   engine.start();exhaust.start();turbo.start();src.start();
+   return {engine,exhaust,turbo};
  }
  let nodes;
  function target(node,value,constant=.07){node.setTargetAtTime(value,ctx.currentTime,constant);}
@@ -39,6 +48,14 @@ export function createAudio(){
  return {
    unlock(){
      try {if(!ctx)nodes=setup();if(ctx?.state!=='running')ctx?.resume().catch(()=>{});}catch { /* gameplay remains available */ }
+   },
+   setVehicle(profile){
+     if(profile.id===current)return;
+     current=profile.id;configuration=tones[current]||tones.e34;
+     if(nodes&&makeWave){
+       nodes.engine.setPeriodicWave(makeWave(configuration[1]));
+       nodes.exhaust.setPeriodicWave(makeWave(configuration[2]));
+     }
    },
    setActive(v){active=v;output();},
    setMuted(v){muted=v;output();},
@@ -53,11 +70,13 @@ export function createAudio(){
    update(s,input,cockpit){
      if(!ctx||!nodes||ctx.state!=='running'||!active)return;
      const load=Number(input.throttle||0),rpm=clamp(s.rpm,700,7450),speed=s.speed;
-     const fire=rpm/20;
+     const fire=rpm*configuration[0]/120;
      target(nodes.engine.frequency,fire,.055);target(nodes.exhaust.frequency,fire*.5,.060);
      target(motor.gain,.044+.063*load+.029*rpm/7200);
      target(sub.gain,(cockpit?.041:.052)+.034*load);
-     target(throat.frequency,(cockpit?400:645)+rpm*(cockpit?.119:.222)+145*load);
+     target(throat.frequency,configuration[4]*((cockpit?400:645)+rpm*(cockpit?.119:.222)+145*load));
+     target(turboGain.gain,configuration[3]*Math.min(1,rpm/4700)*load*load*(cockpit?.56:1),.115);
+     target(nodes.turbo.frequency,540+rpm*.19+220*load,.115);
      target(noise.frequency,s.surface==='asphalt'?470+speed*2.9:590+speed*4.2);
      target(grit.gain,Math.min(.115,speed*.00071)*(s.surface==='asphalt'?.7:1.04));
      target(scrub.gain,Math.min(.085,Math.max(0,s.slip-.09)*.15)*Math.min(1,speed/23)*(s.surface==='asphalt'?1:.45));
