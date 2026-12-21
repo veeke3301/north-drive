@@ -2,6 +2,7 @@ import './style.css';
 import './fullscreen.css';
 import {initFullscreen} from './fullscreen.js';
 import {bindDriveInterruptions,pressDrivingKey} from './drive-interruptions.js';
+import {bindWebGLRecovery,restoreGraphicsState} from './webgl-recovery.js';
 import {createView} from './render.js';
 import {createAudio} from './audio.js';
 import {createCar,resetCar,stepCar} from './physics.js';
@@ -369,11 +370,33 @@ bindDriveInterruptions(window,document,()=>{
  if(state==='driving')show('paused');else release();
  if(state==='garage'&&engine){engine=false;syncGarage();audio.setActive(false);}
 });
-ui.scene.addEventListener('webglcontextlost',e=>{
- e.preventDefault();lost=true;cancelAnimationFrame(frameId);
+const graphicsTitle=by('graphics-message-title'),graphicsDetail=by('graphics-message-detail');
+const graphicsInitial=[graphicsTitle.textContent,graphicsDetail.textContent,ui.retry.textContent];
+function suspendGraphics(){
+ const target=restoreGraphicsState(state,returnState);
  if(state==='settings')closeSettings();
+ if(state==='garage'){
+   if(orbitPointer){orbitPointer=null;orbit.classList.remove('dragging');}
+   if(engine){engine=false;syncGarage();}
+ }
+ lost=true;cancelAnimationFrame(frameId);
+ graphicsTitle.textContent='Графика временно прервана';
+ graphicsDetail.textContent=target==='paused'
+   ?'Ждём восстановления 3D. Перезагрузка завершит текущую поездку.'
+   :'Ждём восстановления 3D. Можно подождать или перезагрузить игру.';
+ ui.retry.textContent='ПЕРЕЗАГРУЗИТЬ';
  show('unsupported');
-});
+ return target;
+}
+function resumeGraphics(target){
+ lost=false;last=performance.now();accumulator=0;
+ [graphicsTitle.textContent,graphicsDetail.textContent,ui.retry.textContent]=graphicsInitial;
+ show(target);
+ if(document.hasFocus()){
+   ({paused:ui.resume,garage:g['garage-back'],menu:ui.start})[target]?.focus({preventScroll:true});
+ }
+ frameId=requestAnimationFrame(loop);
+}
 const km=new Intl.NumberFormat('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2});
 const names={ice:'ЛЁД',asphalt:'АСФАЛЬТ',snow:'СНЕГ',grass:'ТРАВА'};
 function drawHud(){
@@ -406,5 +429,9 @@ function loop(now){
  frameId=requestAnimationFrame(loop);
 }
 syncView();applyPreferences();syncGarage();syncOrbit();car.surface=routeRoad(0).surface;syncRoute();drawHud();initPwa();initFullscreen();
-try {view=createView(ui.scene,{...prefs,season});syncGarage();frameId=requestAnimationFrame(loop);}
+try {
+ view=createView(ui.scene,{...prefs,season});
+ bindWebGLRecovery(ui.scene,{suspend:suspendGraphics,restore:resumeGraphics});
+ syncGarage();frameId=requestAnimationFrame(loop);
+}
 catch(e){console.error(e);show('unsupported');}

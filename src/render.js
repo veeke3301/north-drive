@@ -13,6 +13,7 @@ import {createSummerChunk} from './summer-map.js';
 import {normalizeSeason,roadForSeason,terrainForSeason} from './season.js';
 import {createSceneLighting,createRoadSurface} from './scene-lighting.js';
 import {addScenery} from './scenery.js';
+import {addRoadsidePond,openPondGround,pondShoreTint,pondSeamHeight,pondSite,pondTerrain,setRoadsideWaterTime} from './roadside-pond.js';
 
 const PI=Math.PI, TAU=2*PI, clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 const vec=(...a)=>new T.Vector3(...a);
@@ -47,15 +48,20 @@ function snowSprite(){
  cx.fillStyle=g;cx.fillRect(0,0,32,32);return new T.CanvasTexture(c);
 }
 
-function ribbon(start,rows,columns,kind,mat,point){
+function ribbon(start,rows,columns,kind,mat,point,pond=null,ground=terrainElevation,coarse=null){
  const pos=[],col=[],uv=[],indices=[];
- const lane=pal(0x656c71), groove=pal(0x354049), ice=pal(0x7b929c), flake=pal(0xc5d5d9), bank=pal(0xd2dce0), shadow=pal(0x95afb9), gravel=pal(0x808c90);
+ const lane=pal(0x656c71), groove=pal(0x354049), ice=pal(0x7b929c), flake=pal(0xc5d5d9), bank=pal(0xd2dce0), shadow=pal(0x95afb9), gravel=pal(0x808c90),reedBank=pal(0x8e8d7e);
+ const heightAt=(s,u,h)=>{
+   if(kind==='road')return 0;
+   const at=v=>ground(s,Math.sign(v)*(h.width*.5+Math.abs(v)),h);
+   return (pond?pondSeamHeight(s,u,start,coarse,at):at(u))-.018;
+ };
  for(let i=0;i<=rows;i++){
    const s=start+i*CHUNK/rows, h=sampleRoad(s);
    for(let j=0;j<columns.length;j++){
      let u=columns[j],edge=h.width*.5;
      let x=kind==='road'?edge*u:Math.sign(u)*(edge+Math.abs(u));
-     const terrain=kind==='road'?0:terrainElevation(s,x)-.018;
+     const terrain=heightAt(s,u,h);
      pos.push(...point(s,x,terrain,h));
      let color;
      if(kind==='road'){
@@ -70,6 +76,7 @@ function ribbon(start,rows,columns,kind,mat,point){
        const twigShade=(1-winterBiome(s,Math.sign(x)).meadow)*.076;
        color=bank.clone().lerp(shadow,clamp(wave+twigShade,0,.58))
           .lerp(gravel,shoulder*(.10+.16*Math.sin(s*.17+x*.21)**2));
+       if(pond)color.lerp(reedBank,pondShoreTint(pond,s,x)*.37);
      }
      col.push(color.r,color.g,color.b);uv.push(x/(kind==='road'?4:6),kind==='road'?((start%4+4)%4+s-start)/4:(s-start)/8);
      if(i>0&&j>0){const n=i*columns.length+j;indices.push(n-columns.length-1,n-columns.length,n,n-columns.length-1,n,n-1);}
@@ -85,7 +92,7 @@ function ribbon(start,rows,columns,kind,mat,point){
  const sample=(s,u)=>{
    const h=sampleRoad(s),edge=h.width*.5;
    const o=kind==='road'?edge*u:Math.sign(u)*(edge+Math.abs(u));
-   return point(s,o,kind==='road'?0:terrainElevation(s,o)-.018,h);
+   return point(s,o,heightAt(s,u,h),h);
  };
  for(const row of [0,rows]){
    const s=start+row*CHUNK/rows,h=CHUNK/rows;
@@ -117,12 +124,16 @@ function instances(geometry,material,list,shadow=false) {
 
 function createChunk(i,mobile){
  const rng=seeded(i*237+618),start=i*CHUNK,group=new T.Group();
- const [ox,oz]=chunkOrigin(i);
+ const [ox,oz]=chunkOrigin(i),pond=pondSite(i,'winter',sampleRoad,terrainElevation);
+ const groundAt=pond?(s,o,h)=>pondTerrain(pond,s,o,terrainElevation,sampleRoad,h):terrainElevation;
  const point=(s,o,y,h)=>{const a=worldPoint(s,o,y,h);return [a[0]-ox,a[1],a[2]-oz];};
  group.add(ribbon(start,40,[-1,-.89,-.75,-.60,-.45,-.30,-.16,0,.16,.30,.45,.60,.75,.89,1],'road',asphalt,point));
  const half=[.000001,.7,1.3,1.8,2.4,3.2,4.2,6,9,13,19,29,43,61,88];
- group.add(ribbon(start,40,half.map(x=>-x).reverse(),'snow',ground,point),
-   ribbon(start,40,half,'snow',ground,point));
+ for(const side of [-1,1]){
+   const basin=pond?.side===side?pond:null;
+   const cols=basin?[...half,34,38,47,51,55,64,69,75,82].sort((a,b)=>a-b):half;
+   group.add(ribbon(start,40,side<0?cols.map(x=>-x).reverse():cols,'snow',ground,point,basin,groundAt,side<0?half.map(x=>-x).reverse():half));
+ }
 
  const spruce=[[],[],[]], birch=[[],[]], ferns=[], farSpruce=[], farBirch=[];
  const marks=[],poles=[],signs=[];
@@ -144,14 +155,14 @@ function createChunk(i,mobile){
      const spread=(height>7?2.55:1.55);
      if(placements.some(([a,b,q])=>(s-a)**2+(dist-b)**2<(spread+q)**2*.38))continue;
      placements.push([s,dist,spread]);
-     const [x,y,z]=point(s,offset,terrainElevation(s,offset)-.02,h);
+     const [x,y,z]=point(s,offset,groundAt(s,offset,h)-.02,h);
      const yaw=TAU*rng(),lean=(rng()-.5)*.11,tint=tints[Math.floor(rng()*tints.length)];
      if(rng()<.08+biome.grove*.75){
        const type=rng()<.52?0:1, width=height*(.73+rng()*.52);
-       (near?birch[type]:farBirch).push([x,y,z,width,height,width,yaw,tint,lean]);
+       if(openPondGround(pond,s,offset))(near?birch[type]:farBirch).push([x,y,z,width,height,width,yaw,tint,lean]);
      } else {
        const t=Math.floor(rng()*3), r=height*(.73+rng()*.61);
-       (near?spruce[t]:farSpruce).push([x,y,z,r,height,r,yaw,tint,lean]);
+       if(openPondGround(pond,s,offset))(near?spruce[t]:farSpruce).push([x,y,z,r,height,r,yaw,tint,lean]);
      }
    }
    for(let j=0;j<(mobile?27:49);j++){
@@ -159,7 +170,8 @@ function createChunk(i,mobile){
      if(rng()>biome.meadow*.63+.36)continue;
      const o=side*(h.width*.5+1.50+rng()**1.5*softMin),height=.10+rng()*.46;
      const [x,y,z]=point(s,o,terrainElevation(s,o)-.055,h);
-     ferns.push([x,y,z,height*(.8+rng()),height,height*.88,rng()*TAU,undefined,-.10+rng()*.22]);
+     const plume=[x,y,z,height*(.8+rng()),height,height*.88,rng()*TAU,undefined,-.10+rng()*.22];
+     if(openPondGround(pond,s,o))ferns.push(plume);
    }
  }
  for(let d=0;d<CHUNK;d+=8){
@@ -192,7 +204,8 @@ function createChunk(i,mobile){
    instances(box,paint,marks),instances(box,silver,poles),instances(box,signM,signs),
  ];
  for(const a of batches) if(a)group.add(a);
- addScenery({group,index:i,mobile,point,season:'winter'});
+ addScenery({group,index:i,mobile,point,terrain:groundAt,pond,season:'winter'});
+ addRoadsidePond({group,pond,mobile,point,road:sampleRoad,terrain:groundAt});
  return group;
 }
 
@@ -402,6 +415,7 @@ export function createView(canvas,options={}){
    }
    if(dt>0&&dt<.2){frames++;total+=dt;}
    if(frames>=105){if(profile.adaptive&&total/frames>.025&&quality>.59){quality=Math.max(.56,quality*.81);resize();}frames=0;total=0;}
+   if(season==='summer')setRoadsideWaterTime(elapsed,reduced);
    gl.render(scene,cam);
  }
  function getDiagnostics(){

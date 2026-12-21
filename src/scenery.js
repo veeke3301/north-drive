@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {CHUNK,sampleRoad,seeded,terrainElevation} from './road.js';
 import {addRouteStop} from './route-stops.js';
+import {openPondGround} from './roadside-pond.js';
 
 const TAU=Math.PI*2;
 const clamp=(v,l,h)=>Math.max(l,Math.min(v,h));
@@ -126,10 +127,10 @@ function instances(geo,material,list,name){
 // The random stream belongs to this layer, so enabling it cannot change the
 // existing tree placement, road geometry, or gameplay physics. Each object is
 // indexed by the same 80 m chunk that owns its instance buffers.
-export function planScenery({index,mobile=false,season='winter',point,road=sampleRoad,terrain=terrainElevation}){
+export function planScenery({index,mobile=false,season='winter',point,road=sampleRoad,terrain=terrainElevation,pond=null}){
   const summer=season==='summer',rng=seeded(Math.imul(index,65521)+(summer?13907:2049));
   const start=index*CHUNK,grass=[],flowers=[],shrubs=[],rocks=[],logs=[],props=[];
-  const place=(s,o,y=0)=>{const h=road(s);return point(s,o,terrain(s,o)+y,h);};
+  const place=(s,o,y=0)=>{const h=road(s);return point(s,o,terrain(s,o,h)+y,h);};
   const pick=a=>a[Math.floor(rng()*a.length)];
 
   for(const side of [-1,1]){
@@ -207,8 +208,9 @@ export function planScenery({index,mobile=false,season='winter',point,road=sampl
     const s=start+2+br()*(CHUNK-4),g=noise(s,side),dist=3.7+br()**1.4*39;
     if(br()>(summer?.61:.51)+g*.27)continue;
     const h=road(s),o=side*(h.width*.5+dist),height=(summer?.48:.35)+br()*(summer?1.12:.9);
-    shrubs.push({at:place(s,o,-.02),size:[height*(.73+br()*.67),height,height*(.8+br()*.28)],
-      yaw:br()*TAU,roll:(br()-.5)*.24,colour:summer?0xe4eacb:0xe9e0ca});
+    const shrub={at:place(s,o,-.02),size:[height*(.73+br()*.67),height,height*(.8+br()*.28)],
+      yaw:br()*TAU,roll:(br()-.5)*.24,colour:summer?0xe4eacb:0xe9e0ca};
+    if(openPondGround(pond,s,o))shrubs.push(shrub);
   }
   return {grass,flowers,shrubs,rocks,logs,props};
 }
