@@ -294,7 +294,7 @@
   let pointerActions = new Map();
   document.querySelectorAll('.drive:not(.steer-btn)').forEach(button => {
     button.addEventListener('pointerdown', event => {
-      event.preventDefault(); if (!active || paused) return;
+      event.preventDefault(); if (!active && !paused) { setSettings(); start(); } if (!active || paused) return;
       button.setPointerCapture(event.pointerId); pointerActions.set(event.pointerId, button.dataset.action);
       button.classList.add('active'); pressAction(button.dataset.action, true);
     });
@@ -306,7 +306,7 @@
   document.querySelectorAll('[data-steer]').forEach(button => {
     const key = button.dataset.steer === '-1' ? 'a' : 'd';
     const set = value => { keys[key] = value; button.classList.toggle('active', value); };
-    button.addEventListener('pointerdown', event => { event.preventDefault(); if (!active || paused) return; button.setPointerCapture(event.pointerId); set(true); });
+    button.addEventListener('pointerdown', event => { event.preventDefault(); if (!active && !paused) { setSettings(); start(); } if (!active || paused) return; button.setPointerCapture(event.pointerId); set(true); });
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => button.addEventListener(type, () => set(false)));
   });
 
