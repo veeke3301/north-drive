@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101722">
+  <title>Ночная трасса — аркадная гонка</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Ночная трасса"><span class="brand-mark">↗</span><span>НОЧНАЯ<br>ТРАССА</span></a>
+      <div class="status"><span class="live-dot"></span> ЗАЕЗД ОТКРЫТ</div>
+      <button class="sound-btn" id="soundBtn" aria-label="Звук включен">♫ <span>ЗВУК</span></button>
+    </header>
+
+    <section class="game-layout" aria-label="Аркадная гоночная игра">
+      <div class="intro">
+        <p class="eyebrow">АРКАДА · БЕСКОНЕЧНАЯ ТРАССА</p>
+        <h1>Ночная<br><em>трасса.</em></h1>
+        <p class="lede">Держи темп, обходи поток и проверь, как далеко ты уедешь.</p>
+        <div class="best-card"><span class="trophy">✦</span><span><small>ЛУЧШИЙ РЕЗУЛЬТАТ</small><strong id="bestScore">00000</strong></span><span class="best-unit">М</span></div>
+        <div class="controls"><span class="keycap">←</span><span class="keycap">→</span><span>или клавиши A / D</span></div>
+      </div>
+
+      <div class="machine">
+        <div class="hud"><div><small>ДИСТАНЦИЯ</small><strong><span id="score">00000</span><i> м</i></strong></div><div class="speed-box"><small>СКОРОСТЬ</small><strong><span id="speed">084</span><i> км/ч</i></strong></div><div class="gear"><span class="live-dot"></span> DRIVE</div></div>
+        <div class="screen" id="screen">
+          <canvas id="game" aria-label="Игровое поле: управляйте машиной и избегайте препятствий"></canvas>
+          <div class="overlay" id="overlay">
+            <div class="overlay-card" id="overlayCard">
+              <span class="overlay-icon">◈</span>
+              <p class="eyebrow">ГОТОВ К ЗАЕЗДУ?</p>
+              <h2>Трасса<br><em>ждёт тебя.</em></h2>
+              <p>Уклоняйся от машин и набирай дистанцию. Столкновение — конец заезда.</p>
+              <button class="start-btn" id="startBtn">НАЧАТЬ ЗАЕЗД <span>→</span></button>
+              <small class="hint">УПРАВЛЕНИЕ: ← → &nbsp; / &nbsp; A D</small>
+            </div>
+          </div>
+          <div class="mobile-controls"><button id="leftBtn" aria-label="Влево">←</button><button id="rightBtn" aria-label="Вправо">→</button></div>
+        </div>
+        <footer class="machine-foot"><span><i class="live-dot"></i> СИСТЕМА ГОТОВА</span><span>RUS · 01</span><span>ESC — ПАУЗА</span></footer>
+      </div>
+    </section>
+    <footer class="page-foot"><span>СОБЕРИСЬ. ДЕРЖИ ПОЛОСУ.</span><span>БЕСКОНЕЧНАЯ ГОНКА <b>◆</b> 01</span></footer>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>
