@@ -315,6 +315,8 @@ function applyPreferences(){
  ui.drive.dataset.quality=prefs.quality;
  ui.drive.dataset.qualityProfile=qualityProfile(prefs.quality,mobile).key;
  ui.drive.dataset.touchMode=prefs.touchMode;
+ ui.drive.dataset.showJourney=String(prefs.showJourney);
+ ui.drive.dataset.showInstruments=String(prefs.showInstruments);
  touchLayout.apply();
  ui.drive.style.setProperty('--touch-scale',String(prefs.touchSize/100));
  ui.drive.style.setProperty('--touch-glass-alpha',String(prefs.touchOpacity/100));
@@ -615,6 +617,17 @@ for(const f of fields)f.addEventListener('input',()=>{
 ui.start.addEventListener('click',begin);
 ui.pause.addEventListener('click',pause);
 ui.resume.addEventListener('click',pause);
+// Use the existing, temporary H mode; the saved per-panel choices stay intact.
+// Enter via Pause so a sixth top-bar tool never covers the road on short screens.
+by('hud-minimal').addEventListener('click',()=>{
+ if(state!=='paused')return;
+ pause();ui.drive.classList.add('hud-hidden');
+ by('hud-restore').focus({preventScroll:true});
+});
+by('hud-restore').addEventListener('click',()=>{
+ if(state!=='driving')return;
+ ui.drive.classList.remove('hud-hidden');ui.pause.focus({preventScroll:true});
+});
 ui.restart.addEventListener('click',begin);
 ui.exit.addEventListener('click',()=>{car=createCar(garage.vehicle);show('menu');ui.start.focus({preventScroll:true});});
 ui['reset-position'].addEventListener('click',()=>{resetCar(car,routeRoad(car.s));drawHud();pause();});

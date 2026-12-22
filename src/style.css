@@ -74,6 +74,20 @@ kbd{font:650 10px system-ui;display:inline-block;padding:1px 4px;margin-right:2p
 #touch-controls .pedal{padding:2px}
 #drive[data-state=menu] :is(#hud,#touch-controls,#instruments,#hints),#drive[data-state=paused] :is(#touch-controls,#hints),#drive[data-state=unsupported] :is(#hud,#touch-controls,#instruments,#hints){display:none}
 #drive.hud-hidden :is(#hud,#instruments,#hints){visibility:hidden}
+/* Keep both anchors in the layout: hiding readouts must not move any driving
+   control, including turn signals positioned relative to the digital cluster. */
+#drive[data-show-journey=false] .journey,
+#drive[data-show-instruments=false] #instruments{visibility:hidden}
+#drive:not(.hud-hidden)[data-show-instruments=false] #signal-controls{visibility:visible}
+#hud-restore,#hud-minimal{display:none}
+/* No-hover alone also matches keyboard-only desktops: do not reveal controls there. */
+@media(pointer:coarse),(hover:none) and (any-pointer:coarse){
+ #hud-minimal{display:block;min-height:44px}
+ #drive.hud-hidden[data-state=driving] #hud .journey,
+ #drive.hud-hidden[data-state=driving] #hud .tools>:not(#pause,#hud-restore){display:none}
+ #drive.hud-hidden[data-state=driving] #hud .tools{margin-inline-start:auto;display:flex}
+ #drive.hud-hidden[data-state=driving] #hud :is(#pause,#hud-restore){display:block;visibility:visible;min-width:44px;min-height:44px}
+}
 @media (pointer:coarse),(hover:none){#touch-controls{display:flex}#hints{display:none}#instruments{bottom:max(96px,calc(env(safe-area-inset-bottom) + 94px));width:110px;padding:8px} .speed{font-size:32px}}
 @media(max-width:450px){#hud{left:10px;right:10px;top:max(10px,env(safe-area-inset-top));gap:5px}.tools{gap:4px}.glass{padding-left:6px;padding-right:6px}.journey{padding:6px 8px;column-gap:6px}.overline{font-size:9px}.journey time{font-size:10px}.overlay{background:linear-gradient(90deg,#111a25e6,#111a2577)}}
 @media(max-height:465px){h1{font-size:clamp(44px,13vh,100px);margin:12px 0 8px}.tagline{font-size:16px;margin:5px 0}.lead{font-size:12px;margin:0 0 9px}.spec{margin-top:9px}#start,.action{min-height:38px;padding:8px 12px}.pause-pane h2{margin:8px 0}.pause-pane .action{min-height:33px}.pause-pane .action+.action{margin-top:5px}}

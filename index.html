@@ -32,6 +32,7 @@
      <button class="glass fullscreen-tool" data-fullscreen-toggle type="button" aria-label="Во весь экран" aria-pressed="false" title="Во весь экран">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path data-expand d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path data-shrink d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/></svg>
      </button>
+     <button id="hud-restore" class="glass" type="button" aria-controls="hud instruments hints">Вернуть интерфейс</button>
      <button id="pause" class="glass icon" type="button" title="Пауза (Esc)" aria-label="Пауза"></button>
     </aside>
    </header>
@@ -134,6 +135,7 @@
     <section class="pane pause-pane" aria-labelledby="pause-heading">
      <p class="overline"><i></i> <span id="route-pause-name">СЕВЕРНЫЙ ЛЕС</span></p><h2 id="pause-heading">Пауза</h2>
      <button id="resume" class="action" type="button">ПРОДОЛЖИТЬ</button>
+     <button id="hud-minimal" class="action secondary" type="button" aria-controls="hud instruments hints">ЕХАТЬ БЕЗ ПРИБОРОВ</button>
      <button id="pause-settings" class="action secondary" type="button">ПАРАМЕТРЫ</button>
      <button id="save-photo" class="action secondary" type="button">СОХРАНИТЬ КАДР · PNG</button>
      <p id="photo-status" role="status"></p><a id="photo-preview" href="#" target="_blank" rel="noopener" hidden>Открыть PNG</a>
@@ -242,6 +244,8 @@
        </details>
       </section>
       <section id="panel-camera" role="tabpanel" aria-labelledby="tab-camera" tabindex="0" hidden>
+       <label class="setting-row toggle-row" for="setting-show-journey"><span><strong>Карточка поездки</strong><small>Показывать маршрут, расстояние и время в верхнем углу.</small></span><input id="setting-show-journey" type="checkbox" data-pref="showJourney" /></label>
+       <label class="setting-row toggle-row" for="setting-show-instruments"><span><strong>Цифровые приборы</strong><small>Скорость, обороты, передача и покрытие. Приборы в салоне и поворотники остаются.</small></span><input id="setting-show-instruments" type="checkbox" data-pref="showInstruments" /></label>
        <label class="setting-row range-row" for="setting-cockpit-fov"><span><strong>Поле зрения в салоне</strong><small>100% — штатный угол. Меньше — крупнее дорога и приборы.</small></span><span class="range-control"><input id="setting-cockpit-fov" type="range" min="85" max="100" step="5" data-pref="cockpitFov" /><output id="out-cockpitFov" aria-hidden="true">100%</output></span></label>
        <label class="setting-row range-row" for="setting-chase-distance"><span><strong>Дистанция камеры сзади</strong><small>Приближает камеру к машине или отодвигает её назад.</small></span><span class="range-control"><input id="setting-chase-distance" type="range" min="80" max="135" step="5" data-pref="chaseDistance" /><output id="out-chaseDistance" aria-hidden="true">100%</output></span></label>
       </section>

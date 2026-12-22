@@ -5,7 +5,7 @@ import {HANDLING_MODES} from './handling-modes.js';
 export const PREFERENCE_KEY='north-drive.preferences.v1';
 export const DEFAULT_PREFERENCES=Object.freeze({
  quality:'auto',volume:100,engine:100,environment:100,steering:100,touchMode:'buttons',transmission:'auto',
- swapSides:false,reducedMotion:false,haptics:false,touchSize:100,touchOpacity:100,dryFog:false,
+ showJourney:true,showInstruments:true,swapSides:false,reducedMotion:false,haptics:false,touchSize:100,touchOpacity:100,dryFog:false,
  cockpitFov:100,chaseDistance:100,rearViewMirror:false,stabilityAssist:true,handlingMode:'comfort',driveKeys:DEFAULT_DRIVE_KEYS,touchLayout:DEFAULT_LAYOUT,
 });
 const choice={handlingMode:Object.keys(HANDLING_MODES),quality:['auto','low','balanced','high'],touchMode:['buttons','wheel'],transmission:['auto','manual']};

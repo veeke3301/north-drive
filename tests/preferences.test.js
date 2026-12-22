@@ -57,3 +57,17 @@ test('touch appearance is bounded and round-trips with legacy controls',()=>{
  assert.deepEqual([normalizePreferences({touchSize:0}).touchSize,normalizePreferences({touchOpacity:200}).touchOpacity],[80,100]);
  assert.deepEqual([normalizePreferences({touchSize:Infinity}).touchSize,normalizePreferences({touchOpacity:'85'}).touchOpacity],[100,100]);
 });
+
+test('trip card and digital instruments are independently persisted; immersive mode is transient',()=>{
+ const s=storage(), legacy={quality:'balanced',swapSides:true};
+ for(const value of [undefined,0,'false',null]){
+  const cfg=normalizePreferences({...legacy,showJourney:value,showInstruments:value});
+  assert.equal(cfg.showJourney,true);assert.equal(cfg.showInstruments,true);
+ }
+ for(const showJourney of [false,true])for(const showInstruments of [false,true]){
+  assert.ok(writePreferences(s,{...legacy,showJourney,showInstruments,hudHidden:true}));
+  const read=readPreferences(s);
+  assert.deepEqual([read.showJourney,read.showInstruments,read.swapSides],[showJourney,showInstruments,true]);
+  assert.ok(!Object.hasOwn(read,'hudHidden'));
+ }
+});
