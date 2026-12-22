@@ -51,6 +51,10 @@
      </div>
     </div>
     <div class="pedals">
+     <div id="touch-shifts" aria-label="Ручное переключение передач" role="group" hidden>
+      <button class="glass pedal" data-input="shift-down" type="button" aria-label="Понизить передачу">−</button>
+      <button class="glass pedal" data-input="shift-up" type="button" aria-label="Повысить передачу">+</button>
+     </div>
      <button class="glass pedal hand" data-input="handbrake" type="button" aria-label="Ручник">РУЧН.</button>
      <button class="glass pedal" data-input="brake" type="button" aria-label="Тормоз и задний ход">ТОРМОЗ</button>
      <button class="glass pedal gas" data-input="throttle" type="button" aria-label="Газ">ГАЗ</button>
@@ -147,6 +151,7 @@
       </section>
       <section id="panel-controls" role="tabpanel" aria-labelledby="tab-controls" tabindex="0" hidden>
        <label class="setting-row range-row" for="setting-steering"><span><strong>Чувствительность</strong><small>Насколько сильно машина реагирует на поворот.</small></span><span class="range-control"><input id="setting-steering" type="range" min="55" max="135" step="5" data-pref="steering" /><output id="out-steering" aria-hidden="true">100%</output></span></label>
+       <label class="setting-row" for="setting-transmission"><span><strong>Коробка передач</strong><small>В ручном режиме Shift / Ctrl или кнопки + / −. Сцепление автоматическое.</small></span><select id="setting-transmission" data-pref="transmission"><option value="auto">Автомат</option><option value="manual">Ручная</option></select></label>
        <label class="setting-row" for="setting-touch-mode"><span><strong>Поворот на телефоне</strong><small>Выберите кнопки или круглый руль.</small></span><select id="setting-touch-mode" data-pref="touchMode"><option value="buttons">Кнопки</option><option value="wheel">Руль</option></select></label>
        <label class="setting-row toggle-row" for="setting-swap-sides"><span><strong>Педали слева</strong><small>Меняет местами кнопки педалей и руль.</small></span><input id="setting-swap-sides" type="checkbox" data-pref="swapSides" /></label>
        <label id="setting-haptics-row" class="setting-row toggle-row" for="setting-haptics" hidden><span><strong>Вибрация</strong><small>Короткий отклик при касании.</small></span><input id="setting-haptics" type="checkbox" data-pref="haptics" /></label>
@@ -156,7 +161,7 @@
     </div>
    </dialog>
    <div id="unsupported" class="overlay" hidden><section class="pane"><h2 id="graphics-message-title">3D недоступно</h2><p id="graphics-message-detail" role="status">Для запуска нужен браузер с WebGL&nbsp;2 и включённым аппаратным ускорением.</p><button id="retry" class="action" type="button">ПОВТОРИТЬ</button></section></div>
-   <footer id="hints"><span><kbd>W</kbd> газ</span><span><kbd>A</kbd><kbd>D</kbd> руль</span><span><kbd>S</kbd> тормоз / назад</span><span><kbd>Пробел</kbd> ручник</span><span><kbd>C</kbd> камера</span><span><kbd>R</kbd> на дорогу</span></footer>
+   <footer id="hints"><span><kbd>W</kbd> газ</span><span><kbd>A</kbd><kbd>D</kbd> руль</span><span><kbd>S</kbd> тормоз / назад</span><span><kbd>Пробел</kbd> ручник</span><span><kbd>C</kbd> камера</span><span><kbd>R</kbd> на дорогу</span><span id="manual-hints" hidden><kbd>Shift</kbd> выше <kbd>Ctrl</kbd> ниже</span></footer>
    <noscript>Для запуска NORTH DRIVE включите JavaScript.</noscript>
   </main>
   <script type="module" src="/src/main.js"></script>

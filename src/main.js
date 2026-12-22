@@ -11,6 +11,7 @@ import {SNOW_ROUTE,readWinterSnow,writeWinterSnow} from './winter-snow.js';
 import {RAIN_ROUTE,RAIN_LEVEL,RAIN_WIPER_LABELS,RAIN_WIPER_SHORT,nextRainWiper,normalizeRainWiper,readSummerRain,writeSummerRain} from './summer-rain.js';
 import {createAudio} from './audio.js';
 import {createCar,resetCar,stepCar} from './physics.js';
+import {makeShiftQueue,SHIFT_KEYS,SHIFT_PEDALS} from './manual-transmission.js';
 import {MAPS,normalizeSeason,readSeason,writeSeason} from './season.js';
 import {roadForWetMode} from './wet-road.js';
 import {DEFAULT_PREFERENCES,normalizePreferences,readPreferences,writePreferences,qualityProfile} from './preferences.js';
@@ -20,7 +21,7 @@ import {readGarage,writeGarage,PAINTS,WHEEL_STYLES,selectedPaint,selectedWheels,
 
 const by=id=>document.getElementById(id);
 const ui=Object.fromEntries(['drive','scene','hud','speed','gear','rpm','distance','trip-time','surface','tach-fill','menu','pause-menu','unsupported','start','pause','camera','camera-name','wipers','wiper-mode','mute','resume','restart','reset-position','exit','retry','touch-wheel','menu-settings','pause-settings','settings-dialog','settings-close','settings-reset','settings-save-status','setting-muted','setting-haptics-row','cabin-alert'].map(id=>[id,by(id)]));
-const audio=createAudio(),held=new Set(),contacts=new Map();
+const audio=createAudio(),held=new Set(),contacts=new Map(),gearShifts=makeShiftQueue();
 const pedals=Array.from(document.querySelectorAll('[data-input]'));
 const fields=Array.from(document.querySelectorAll('[data-pref]'));
 const tabs=Array.from(ui['settings-dialog'].querySelectorAll('[role=tab]'));
@@ -217,18 +218,25 @@ function input(){
 function syncPedals(){const p=new Set(contacts.values());for(const button of pedals)button.classList.toggle('active',p.has(button.dataset.input));}
 function paintWheel(){wheel.style.setProperty('--wheel-angle',Math.round(wheelValue*114)+'deg');}
 function release(){
- held.clear();contacts.clear();syncPedals();
+ held.clear();contacts.clear();gearShifts.clear();syncPedals();
  wheelPointer=null;wheelAim=0;wheelValue=0;wheel.classList.remove('active');paintWheel();
 }
 function feedback(){if(prefs.haptics&&supportsHaptics){try{navigator.vibrate(12);}catch{ /* browser policy */ }}}
 for(const b of pedals){
  b.addEventListener('pointerdown',e=>{
-   if(state!=='driving'||(e.pointerType==='mouse'&&e.button!==0))return;
+   if(state!=='driving'||(e.pointerType==='mouse'&&e.button!==0)||contacts.has(e.pointerId))return;
+   const shift=SHIFT_PEDALS[b.dataset.input];
+   if(shift&&prefs.transmission!=='manual')return;
    e.preventDefault();contacts.set(e.pointerId,b.dataset.input);try{b.setPointerCapture(e.pointerId);}catch{ /* synthetic pointer */ }
+   if(shift)gearShifts.push(shift);
    feedback();syncPedals();audio.unlock();
  });
  const end=e=>{contacts.delete(e.pointerId);syncPedals();};
  for(const k of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(k,end);
+ if(SHIFT_PEDALS[b.dataset.input])b.addEventListener('click',e=>{
+   // Accessible keyboard/assistive button activation has no pointer-down.
+   if(e.detail===0&&state==='driving'&&prefs.transmission==='manual')gearShifts.push(SHIFT_PEDALS[b.dataset.input]);
+ });
  b.addEventListener('contextmenu',e=>e.preventDefault());
 }
 wheel.addEventListener('pointerdown',e=>{
@@ -270,6 +278,10 @@ function applyPreferences(){
  ui.drive.dataset.quality=prefs.quality;
  ui.drive.dataset.qualityProfile=qualityProfile(prefs.quality,mobile).key;
  ui.drive.dataset.touchMode=prefs.touchMode;
+ const manual=prefs.transmission==='manual';
+ ui.drive.dataset.transmission=prefs.transmission;
+ by('touch-shifts').hidden=!manual;by('manual-hints').hidden=!manual;
+ ui.gear.title=manual?'Ручное переключение':'Автоматическая коробка';
  ui.drive.dataset.swapSides=String(prefs.swapSides);
  ui.drive.classList.toggle('reduce-motion',prefs.reducedMotion);
  for(const b of pedals)if(b.dataset.input==='left'||b.dataset.input==='right')b.hidden=prefs.touchMode==='wheel';
@@ -415,7 +427,7 @@ ui['settings-reset'].addEventListener('click',()=>{
 ui['setting-muted'].addEventListener('change',e=>setMute(e.currentTarget.checked));
 for(const f of fields)f.addEventListener('input',()=>{
  const key=f.dataset.pref,value=f.type==='checkbox'?f.checked:f.type==='range'?f.valueAsNumber:f.value;
- if(key==='touchMode'||key==='swapSides')release();
+ if(key==='touchMode'||key==='swapSides'||key==='transmission')release();
  prefs=normalizePreferences({...prefs,[key]:value});applyPreferences();persistPreferences();
 });
 ui.start.addEventListener('click',begin);
@@ -429,6 +441,11 @@ ui.wipers.addEventListener('click',cycleWipers);
 ui.mute.addEventListener('click',toggleMute);
 ui.retry.addEventListener('click',()=>location.reload());
 window.addEventListener('keydown',e=>{
+ const shift=SHIFT_KEYS[e.code];
+ if(shift&&state==='driving'&&prefs.transmission==='manual'&&!e.metaKey&&!e.altKey){
+   // Ctrl reports ctrlKey=true on its own keydown.
+   e.preventDefault();if(pressDrivingKey(held,e))gearShifts.push(shift);return;
+ }
  if(e.ctrlKey||e.metaKey||e.altKey||state==='unsupported')return;
  if(state==='settings'){if(e.key==='Escape'&&typeof settings.showModal!=='function')closeSettings();return;}
  if(state==='garage'){if(e.key==='Escape'){e.preventDefault();exitGarage();}return;}
@@ -442,7 +459,7 @@ window.addEventListener('keydown',e=>{
    if(e.code==='KeyC')toggleCamera();
    if(e.code==='KeyE')cycleWipers();
    if(e.code==='KeyM')toggleMute();
-   if(e.code==='KeyR'){resetCar(car,routeRoad(car.s));drawHud();}
+   if(e.code==='KeyR'){gearShifts.clear();resetCar(car,routeRoad(car.s));drawHud();}
    if(e.code==='KeyH')ui.drive.classList.toggle('hud-hidden');
  }
 });
@@ -499,8 +516,12 @@ function loop(now){
  if(state==='menu'||state==='driving'||state==='garage')elapsed+=dt;
  if(state==='driving'){
    if(!wheelPointer&&wheelValue){wheelValue*=Math.exp(-dt*12);if(Math.abs(wheelValue)<.005)wheelValue=0;paintWheel();}
-   const a=input();accumulator+=dt;
-   while(accumulator>=STEP){stepCar(car,a,STEP,routeRoad(car.s));accumulator-=STEP;}
+   const a=input(),manual=prefs.transmission==='manual';accumulator+=dt;
+   if(manual)a.transmission='manual';
+   while(accumulator>=STEP){
+     if(manual)a.shift=gearShifts.take(car.shiftTime>STEP);
+     stepCar(car,a,STEP,routeRoad(car.s));accumulator-=STEP;
+   }
    if(elapsed-uiLast>.050){drawHud();uiLast=elapsed;}
    if(elapsed-audioLast>.035){audio.update(car,a,camera==='cockpit',summerRain?RAIN_LEVEL:0);audioLast=elapsed;}
  }

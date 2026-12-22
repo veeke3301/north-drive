@@ -193,3 +193,18 @@ kbd{font:650 10px system-ui;display:inline-block;padding:1px 4px;margin-right:2p
  .garage-zoom button{width:44px;min-height:44px}
  .garage-hint{display:none}
 }
+
+/* The optional shift pair stays aligned above the pedals on either side. */
+.pedals{position:relative}
+#touch-shifts{position:absolute;right:0;bottom:calc(100% + 6px);display:flex;gap:6px;pointer-events:auto}
+#touch-shifts .pedal{min-width:45px;min-height:44px;font-size:21px;line-height:1}
+#drive[data-swap-sides=true] #touch-shifts{right:auto;left:0}
+@media(pointer:coarse),(hover:none){
+ #drive[data-transmission=manual][data-state=driving] #instruments{bottom:max(147px,calc(env(safe-area-inset-bottom) + 147px))}
+}
+
+/* A wrapping model note can cover the lower zoom button in narrow portrait. */
+@media(max-width:365px) and (orientation:portrait){
+ .garage-zoom{top:max(20px,env(safe-area-inset-top));right:max(106px,calc(env(safe-area-inset-right) + 93px));grid-auto-flow:column;z-index:1}
+ .garage-zoom button{width:44px;min-height:44px}
+}

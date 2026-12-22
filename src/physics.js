@@ -1,3 +1,4 @@
+import {manualDriveLimit,manualGearTarget} from './manual-transmission.js';
 import {sampleRoad} from './road.js';
 import {DEFAULT_VEHICLE_ID,getVehicle} from './vehicles.js';
 import {exteriorSpec} from './exterior-specs.js';
@@ -45,12 +46,17 @@ export function stepCar(c,input,dt,road=sampleRoad(c.s)){
  c.reverseHold=brake>0.7 && t<0.05 && Math.abs(c.v)<0.36 ? c.reverseHold+h : 0;
  if(c.gear!==-1 && c.reverseHold>0.4) c.gear=-1;
  if(c.gear===-1 && t>0 && c.v>-.4){c.gear=1;c.reverseHold=0;}
+ const manual=input.transmission==='manual';
  const ratio=(c.gear<0?p.reverseRatio:p.gears[c.gear-1])*p.finalDrive;
  const wheelRPM=Math.abs(c.v)*60/(p.wheelRadius*TAU);
  c.rpm=smooth(c.rpm,clamp(Math.max(wheelRPM*ratio,p.idleRpm+t*440+(c.spin||0)*720),p.idleRpm-70,p.redline),1-Math.exp(-h*12));
  c.shiftTime=Math.max(0,c.shiftTime-h);
  if(c.gear>0 && c.shiftTime===0){
-   if(c.rpm>p.shiftUpRpm && c.gear<p.gears.length){c.gear++;c.shiftTime=p.shiftDelay;}
+   if(manual){
+     const gear=manualGearTarget(p,c.gear,input.shift,wheelRPM);
+     if(gear!==c.gear){c.gear=gear;c.shiftTime=p.shiftDelay;}
+   }
+   else if(c.rpm>p.shiftUpRpm && c.gear<p.gears.length){c.gear++;c.shiftTime=p.shiftDelay;}
    else if(c.rpm<p.shiftDownRpm && c.gear>1){c.gear--;c.shiftTime=p.id==='e34'?0.14:p.shiftDelay*.75;}
  }
  const dir=c.gear<0?-1:1;
@@ -59,7 +65,8 @@ export function stepCar(c,input,dt,road=sampleRoad(c.s)){
  const pulse=Math.sin(clamp(c.rpm/8000,0,1)*Math.PI);
  const torqueCurve=p.engine==='v8-turbo'? .89+.11*pulse : p.engine==='i6-turbo'?
    .62+.38*clamp((c.rpm-900)/2900,0,1) : p.engine==='i4'? .64+.36*pulse : .72+.28*pulse;
- const drive=(c.shiftTime>0?0.14:1)*dir*gas*p.torqueNm*torqueCurve*ratio*p.efficiency/p.wheelRadius;
+ const revLimit=manual&&c.gear>0?manualDriveLimit(p.redline,wheelRPM*ratio):1;
+ const drive=(c.shiftTime>0?0.14:1)*dir*gas*p.torqueNm*torqueCurve*ratio*p.efficiency/p.wheelRadius*revLimit;
  const drag=(c.v*p.aero*Math.abs(c.v))+Math.sign(c.v)*smooth(p.rollingResistance,260,(frontOff+rearOff)*.5)*Math.min(1,Math.abs(c.v)*5);
  const massScale=mass/MASS;
  const frontN=clamp(mass*9.81*LR/WB-mass*c.accel*p.cgHeight/WB,4400*massScale,12100*massScale);
