@@ -1,3 +1,4 @@
+import {E34_RIM,makeE34Wheel} from './e34-wheel.js';
 import {makeW212Cluster,makeW212Dash} from './w212-cockpit.js';
 import {F90_CLOCKS,makeF90Dash,makeF90CenterStack,makeF90Cluster,paintF90Clocks} from './f90-cockpit.js';
 import {JZX_CLOCKS,makeJzxDash,makeJzxCenterStack,makeJzxBinnacle,paintJzxClocks} from './jzx100-cockpit.js';
@@ -13,7 +14,7 @@ const PI=Math.PI, clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const freeze=(a)=>Object.freeze(a);
 export const CABINS=freeze({
  e34:freeze({side:'left',driverX:-.363,eyeY:1.324,eyeZ:.302,view:63,dashY:.931,dashZ:-.815,width:.850,deck:1.428,roofY:1.525,hoodLow:.782,hoodBack:.972,hoodFront:-2.25,hoodWidth:.835,
-  palette:[0x283039,0x35404a,0x504840,0x8d8982,0xd18f58],cluster:'amber-twin',wheel:'four',trim:'dark',console:'classic',dashAngle:-.12}),
+  palette:[0x283039,0x35404a,0x504840,0x8d8982,0xd18f58],cluster:'amber-twin',wheel:'e34-sport',trim:'dark',console:'classic',dashAngle:-.12}),
  priora:freeze({side:'left',driverX:-.343,eyeY:1.342,eyeZ:.291,view:64,dashY:.923,dashZ:-.755,width:.809,deck:1.408,roofY:1.531,hoodLow:.682,hoodBack:.903,hoodFront:-2.09,hoodWidth:.770,
   palette:[0x353c3b,0x535a58,0x687372,0x939d98,0x8bbea0],cluster:'green-round',wheel:'wide-three',trim:'molded',console:'vertical',dashAngle:-.04}),
  f90:freeze({side:'left',driverX:-.379,eyeY:1.346,eyeZ:.346,view:65,dashY:.935,dashZ:-.848,width:.902,deck:1.445,roofY:1.504,hoodLow:.790,hoodBack:.959,hoodFront:-2.43,hoodWidth:.874,
@@ -405,22 +406,26 @@ function gauges(id,cfg,mats){
 function steeringWheel(cfg,mats){
  const outer=cfg.wheel,d=cfg.driverX;
  const wheel=new T.Group();wheel.position.set(d,cfg.dashY+.118,cfg.dashZ+.434);wheel.rotation.x=-.18;
+ if(outer==='e34-sport'){
+   const rotor=bake(makeE34Wheel(mats));wheel.add(rotor);
+   return {wheel,rotor,rimRadius:E34_RIM.radius};
+ }
  const moving=new T.Group();
- const rimRadius=outer==='four'?.173:outer==='wide-three'?.169:outer==='cut-three'?.171:.168;
+ const rimRadius=outer==='wide-three'?.169:outer==='cut-three'?.171:.168;
  const tourer=outer==='tourer-four';
  const metal=outer==='silver-three'||outer==='cut-three';
  const angles=52,rim=[];
  for(let i=0;i<angles;i++){
-   const a=i/angles*PI*2, x=Math.cos(a)*rimRadius,y=Math.sin(a)*rimRadius*(outer==='four'?.965:1);
+   const a=i/angles*PI*2, x=Math.cos(a)*rimRadius,y=Math.sin(a)*rimRadius;
    rim.push(new T.Vector3(x,y,Math.sin(a*2)*.003));
  }
  const path=new T.CatmullRomCurve3(rim,true),rGeo=new T.TubeGeometry(path,52,metal?.017:.018,8,true);
  moving.add(new T.Mesh(rGeo,mats.dark));
- const lowerY=outer==='four'?-.03:-.072;
- if(outer==='four'||tourer){
+ const lowerY=-.072;
+ if(tourer){
    for(const s of [-1,1]){
-     moving.add(rod([s*.039,.011,-.003],[s*.158,tourer?.033:.042,-.010],tourer?.042:.033,.026,mats.leather),
-       rod([s*.036,-.039,-.005],[s*(tourer?.120:.151),tourer?-.097:-.076,-.010],tourer?.038:.047,.027,mats.leather));
+     moving.add(rod([s*.039,.011,-.003],[s*.158,.033,-.010],.042,.026,mats.leather),
+       rod([s*.036,-.039,-.005],[s*.120,-.097,-.010],.038,.027,mats.leather));
    }
  }else{
    for(const s of [-1,1]){
@@ -436,7 +441,7 @@ function steeringWheel(cfg,mats){
      }
    }else moving.add(rod([0,-.041,-.005],[0,-rimRadius+.011,-.011],metal?.044:.052,.033,metal?mats.metal:mats.leather));
  }
- const center=tube({pos:[0,lowerY*.13,.012],scale:[tourer?.075:outer==='four'?.071:.067,.045,tourer?.051:outer==='four'?.060:.067],xRot:PI/2},capGeo,mats.leather);
+ const center=tube({pos:[0,lowerY*.13,.012],scale:[tourer?.075:.067,.045,tourer?.051:.067],xRot:PI/2},capGeo,mats.leather);
  moving.add(center,block(.075,.019,.016,0,lowerY*.15,.038,mats.lower));
  const detail=block(.029,.006,.014,0,.063,.021,mats.trim);
  if(tourer){

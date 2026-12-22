@@ -9,7 +9,7 @@ const turnLimit=1.52;
 function setup(cfg){
  const wheel=new T.Group();
  wheel.position.set(cfg.driverX,cfg.dashY+.118,cfg.dashZ+.434);wheel.rotation.x=-.18;
- const radius=cfg.wheel==='four'?.173:cfg.wheel==='wide-three'?.169:cfg.wheel==='cut-three'?.171:.168;
+ const radius=cfg.wheel==='e34-sport'?.173:cfg.wheel==='wide-three'?.169:cfg.wheel==='cut-three'?.171:.168;
  const rig=makeDriverHands(cfg,wheel,radius),car={time:0,gear:1,driftBlend:0};
  return {wheel,radius,rig,car};
 }
@@ -26,7 +26,7 @@ function ringCenters(sleeve){
 
 test('glove tips curl against the back of the actual rim on all five wheels',()=>{
  for(const [id,cfg] of Object.entries(CABINS)){
-   const {wheel,radius,rig,car}=setup(cfg),ell=cfg.wheel==='four'?.965:1;
+   const {wheel,radius,rig,car}=setup(cfg),ell=cfg.wheel==='e34-sport'?.965:1;
    const tube=cfg.wheel==='silver-three'||cfg.wheel==='cut-three'?.017:.018;
    for(const angle of [-turnLimit,-.60,0,.60,turnLimit]){
      at(rig,car,angle);

@@ -1,4 +1,4 @@
-import {BufferGeometry,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial} from 'three';
+import {BufferGeometry,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial,CanvasTexture,LinearMipmapLinearFilter,MeshStandardMaterial,SRGBColorSpace} from 'three';
 
 export const E34_CLOCKS=Object.freeze({
  width:640,height:244,textureWidth:512,textureHeight:196,speedLimit:300,rpmLimit:8000,
@@ -55,6 +55,23 @@ export function makeE34Binnacle(cfg,mats,texture){
  return g;
 }
 
+// A small original tile for the recessed air outlet; no downloaded textures.
+let ventFinish;
+function e34VentFinish(){
+ if(ventFinish)return ventFinish;
+ const im=document.createElement('canvas');im.width=256;im.height=96;
+ const c=im.getContext('2d',{alpha:false});
+ c.fillStyle='#41454a';c.fillRect(0,0,256,96);
+ c.fillStyle='#20262b';c.fillRect(2,2,252,92);
+ for(let j=0;j<9;j++){
+   const y=4+j*10;
+   c.fillStyle='#444b50';c.fillRect(5,y+3,246,3);
+   c.fillStyle='#656a6d';c.fillRect(6,y+6,244,1.5);
+ }
+ const tex=new CanvasTexture(im);tex.colorSpace=SRGBColorSpace;tex.generateMipmaps=true;tex.minFilter=LinearMipmapLinearFilter;
+ ventFinish=new MeshStandardMaterial({map:tex,color:0xbbbdc1,roughness:.80,metalness:.03});
+ return ventFinish;
+}
 /* E34-only shelf and soft rollover above the glovebox. The first row is
    literally the existing windshield/cowl edge, shared with the bonnets and
    A-pillar seals. Nothing here changes the seating or future glass mounting. */
@@ -81,6 +98,26 @@ export function makeE34Dash(cfg,mats,{dashLeadingEdge,dashStations,skinGrid,bloc
  const seam=stations.map(existingEdge);
  g.add(skinGrid([seam.map(([x,h,z0])=>[x,h-.006,z0-.009]),
    seam.map(([x,h,z0])=>[x,h-.006,z0+.009])],mats.liner));
+ // The original register sits in the flat leading shelf. Projecting it on
+ // the sloping rollover instead makes its rows nearly edge-on to the eye.
+ // A single mipmapped material resolves the vanes without flickering on Low.
+ const front=stations.map(existingEdge),back=row(-.19,.110,.062,-.18);
+ const surf=(x,t)=>{
+   const i=Math.max(1,stations.findIndex(q=>q*w>=x)),l=i-1,u=(x/w-stations[l])/(stations[i]-stations[l]);
+   const mix=(a,b,k)=>a+(b-a)*k;
+   return [x,...[1,2].map(j=>mix(mix(front[l][j],front[i][j],u),mix(back[l][j],back[i][j],u),t)+(j===1?.003:0))];
+ };
+ const gp=[],idx=[],uv=[],n=18;
+ for(const t of [.09,.17,.84,.93]){
+   const corner=t<.16||t>.85?.010:0,lo=-.067+corner+t*.019,hi=.388-corner+t*.016;
+   for(let j=0;j<n;j++){
+     const u=j/(n-1);gp.push(...surf(lo+(hi-lo)*u,t));uv.push(u,1-(t-.09)/.84);
+   }
+ }
+ for(let r=1;r<4;r++)for(let j=0;j<n-1;j++){
+   const k=(r-1)*n+j;idx.push(k,k+n,k+n+1,k,k+n+1,k+1);
+ }
+ const register=mesh(gp,idx,e34VentFinish(),uv);register.name='e34-dashboard-air-register';g.add(register);
  // Tight side trim and horizontal glovebox seam, under rather than over
  // the broad upper deck. No bright modern metal bar across the passenger side.
  for(const s of [-1,1]){
