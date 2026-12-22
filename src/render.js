@@ -492,7 +492,8 @@ export function createView(canvas,options={}){
    }
    if(garageWasOpen||car.parent!==scene){scene.add(car);garageWasOpen=false;lastView='';}
    garageView=null;
-   const beam=appliedBeam=driveHeadlightStrength(menu?'auto':driveHeadlights,lightClock.beam);
+   const lightMode=menu?'auto':driveHeadlights;
+   const beam=appliedBeam=driveHeadlightStrength(lightMode,lightClock.beam);
    carLights(beam>0,false,beam);applyTurnSignals(rig.signalLenses,menu?0:turnSignals);
    const plan=planChunkWindow(state.s,state.v,chunks,mobile,originIndex);
    lastPlan=plan;
@@ -521,7 +522,7 @@ export function createView(canvas,options={}){
    rover.set(x,y+.012,z);
    car.position.copy(rover);car.rotation.set(h.grade*.48,yaw,state.roll,'YXZ');
    cockpit.position.copy(car.position);cockpit.rotation.copy(car.rotation);
-   winterLights.update({enabled:beam>.02,strength:beam,anchor:rover,rotation:car.quaternion,heading,grade:h.grade,vehicle:rigID});
+   winterLights.update({enabled:beam>.02,strength:beam,high:lightMode==='high',anchor:rover,rotation:car.quaternion,heading,grade:h.grade,vehicle:rigID});
    winterLanterns.update({enabled:season==='winter'&&winterDusk&&!winterSnow&&lightClock.beam>.18,position:rover,chunks});
    car.visible=view!=='cockpit'||menu;cockpit.visible=!car.visible;
    if(!cockpit.visible)cabinRig.driver.update(state,0,dt,false);

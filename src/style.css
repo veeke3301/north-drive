@@ -240,6 +240,7 @@ kbd{font:650 10px system-ui;display:inline-block;padding:1px 4px;margin-right:2p
 #headlights svg{width:18px;height:18px;flex:none}
 #headlights[data-mode="off"]{color:#b4c1cc}
 #headlights[data-mode="low"]{color:#c4edcb;border-color:#adddb69e}
+#headlights[data-mode="high"]{color:#cbe1ff;border-color:#a6cfffad}
 #wipers{display:flex;align-items:center;justify-content:center;gap:4px;min-width:45px;padding-inline:8px;font-size:9px}
 #wipers svg{width:18px;height:18px;flex:none}
 #wipers[data-mode="off"]{color:#b4c1cc}
