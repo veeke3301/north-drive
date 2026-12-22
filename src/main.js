@@ -321,17 +321,22 @@ function show(next){
 const routeSelect=by('season-select');
 let season=readSeason(store());
 let winterSnow=season==='winter'&&readWinterSnow(store());
-let winterDusk=season==='winter'&&!winterSnow&&readWinterDusk(store());
+// Snow is its own presentation. Keep the underlying winter choice so
+// switching snow off restores daylight or the dedicated dusk route.
+let winterDusk=season==='winter'&&readWinterDusk(store());
 let summerRain=season==='summer'&&readSummerRain(store());
 let routeRoad=roadForWetMode(season,summerRain);
 let wiperMode=normalizeRainWiper(getSetting('wiperMode','auto'));
 const selectedRoute=()=>winterSnow?SNOW_ROUTE:winterDusk?DUSK_ROUTE:summerRain?RAIN_ROUTE:season;
 const rainToggle=by('setting-summer-rain'),rainNote=by('setting-summer-rain-note'),summerRainNote=rainNote.textContent;
+const snowToggle=by('setting-winter-snow'),snowNote=by('setting-winter-snow-note'),winterSnowNote=snowNote.textContent;
 const fogToggle=by('setting-dry-fog'),fogNote=by('setting-dry-fog-note'),fogTag=by('route-fog-tag'),clearFogNote=fogNote.textContent;
 function syncDryFog(){
  const available=dryFogAvailable(selectedRoute()),active=available&&prefs.dryFog;
  fogToggle.disabled=!available;fogToggle.checked=active;
- const note=available?clearFogNote:summerRain?'Пока идёт дождь, отдельный туман отключён. Ваш выбор сохранён.':'Для этого варианта действует собственная погода.';
+ const precipitation=summerRain?'дождь':winterSnow?'снегопад':null;
+ const note=available?clearFogNote:precipitation?
+   'Пока идёт '+precipitation+', отдельный туман отключён. Ваш выбор сохранён.':'Для этого варианта действует собственная погода.';
  if(fogNote.textContent!==note)fogNote.textContent=note;
  fogTag.hidden=!active;ui.drive.dataset.dryFog=String(active);
  view?.setDryFog(active);
@@ -360,11 +365,14 @@ function cycleWipers(){
 }
 const routeDescription=by('route-description'),winterDescription=routeDescription.textContent;
 function syncRoute(){
- const map=MAPS[season],names=[by('route-hud-name'),by('route-pause-name')];
+ const map=MAPS[season],names=[by('route-hud-name'),by('route-pause-name')],dusk=winterDusk&&!winterSnow;
  routeSelect.value=selectedRoute();ui.drive.dataset.season=season;
  rainToggle.disabled=season!=='summer';rainToggle.checked=summerRain;
  rainNote.textContent=rainToggle.disabled?'Доступно на летней карте «Русская глубинка».':summerRainNote;
- ui.drive.dataset.winterDusk=String(winterDusk);ui.drive.dataset.summerRain=String(summerRain);
+ snowToggle.disabled=season!=='winter';snowToggle.checked=winterSnow;
+ snowNote.textContent=snowToggle.disabled?'Доступно на зимней карте «Северный лес».':
+   winterDusk?'После выключения вернутся обычные сумерки без снегопада на стекле.':winterSnowNote;
+ ui.drive.dataset.winterDusk=String(dusk);ui.drive.dataset.summerRain=String(summerRain);
  ui.drive.dataset.winterSnow=String(winterSnow);
  for(const node of names)node.textContent=winterSnow?(node===names[0]?'ЛЕС · СНЕГОПАД':'СЕВЕРНЫЙ ЛЕС · СНЕГОПАД'):
    winterDusk?'СЕВЕРНЫЙ ЛЕС · СУМЕРКИ':summerRain?
@@ -376,24 +384,35 @@ function syncRoute(){
    'Снег ложится на стекло в сумерках. Дворники: кнопка рядом с камерой или E.':
    winterDusk?'Синие сумерки в тайге, снег в свете фар.':summerRain?
    'Мокрая дорога, дождь и рабочие дворники. Режим щёток: кнопка рядом с камерой или E.':season==='winter'?winterDescription:map.description;
- view?.setSeason(season);view?.setWinterDusk(winterDusk);view?.setWinterSnow(winterSnow);view?.setSummerRain(summerRain);syncDryFog();syncWiperControls();skyClock.refresh();
+ view?.setSeason(season);view?.setWinterDusk(dusk);view?.setWinterSnow(winterSnow);view?.setSummerRain(summerRain);syncDryFog();syncWiperControls();skyClock.refresh();
 }
-// Change only the summer weather. The route picker also starts a fresh car;
-// using its change handler here would discard the trip and manual gear.
-rainToggle.addEventListener('change',()=>{
- if(state!=='settings'||season!=='summer'){rainToggle.checked=summerRain;return;}
- summerRain=rainToggle.checked;
+// Update the weather while the trip is paused, not through the route picker.
+function bindWeatherToggle(toggle,forSeason,current,set){
+ toggle.addEventListener('change',()=>{
+   if(state!=='settings'||season!==forSeason){toggle.checked=current();return;}
+   const saved=set(toggle.checked);
+   syncRoute();
+   ui['settings-save-status'].textContent=saved?'Изменения сохраняются на этом устройстве.':'Погода изменена, но браузер не разрешил сохранить её после закрытия игры.';
+ });
+}
+bindWeatherToggle(rainToggle,'summer',()=>summerRain,on=>{
+ summerRain=on;
  routeRoad=roadForWetMode(season,summerRain);
- const saved=writeSummerRain(store(),summerRain);
- syncRoute();
- ui['settings-save-status'].textContent=saved?'Изменения сохраняются на этом устройстве.':'Погода изменена, но браузер не разрешил сохранить её после закрытия игры.';
+ return writeSummerRain(store(),on);
+});
+bindWeatherToggle(snowToggle,'winter',()=>winterSnow,on=>{
+ winterSnow=on;
+ return writeWinterSnow(store(),on);
 });
 routeSelect.addEventListener('change',()=>{
  if(state!=='menu'){routeSelect.value=selectedRoute();return;}
- winterDusk=routeSelect.value===DUSK_ROUTE;summerRain=routeSelect.value===RAIN_ROUTE;
- winterSnow=routeSelect.value===SNOW_ROUTE;
+ winterSnow=routeSelect.value===SNOW_ROUTE;summerRain=routeSelect.value===RAIN_ROUTE;
+ winterDusk=routeSelect.value===DUSK_ROUTE||(winterSnow&&readWinterDusk(store()));
  season=summerRain?'summer':normalizeSeason(routeSelect.value);routeRoad=roadForWetMode(season,summerRain);
- if(season==='winter'){writeWinterDusk(store(),winterDusk);writeWinterSnow(store(),winterSnow);}
+ if(season==='winter'){
+   if(!winterSnow)writeWinterDusk(store(),winterDusk);
+   writeWinterSnow(store(),winterSnow);
+ }
  else writeSummerRain(store(),summerRain);
  const nextCar=createCar(garage.vehicle);nextCar.surface=routeRoad(0).surface;
  car=nextCar;writeSeason(store(),season);syncRoute();drawHud();
@@ -570,7 +589,7 @@ function loop(now){
 }
 syncView();applyPreferences();syncGarage();syncOrbit();car.surface=routeRoad(0).surface;syncRoute();drawHud();drawWorldTime(skyClock.current());initPwa();initFullscreen();
 try {
- view=createView(ui.scene,{...prefs,season,winterDusk,winterSnow,summerRain,wiperMode,timeOfDay:skyClock.minutes(),
+ view=createView(ui.scene,{...prefs,season,winterDusk:winterDusk&&!winterSnow,winterSnow,summerRain,wiperMode,timeOfDay:skyClock.minutes(),
    onWiperEdge:(edge,weather)=>audio.wiperStroke(edge,state==='driving'&&camera==='cockpit',weather)});
  bindWebGLRecovery(ui.scene,{suspend:suspendGraphics,restore:resumeGraphics});
  syncGarage();frameId=requestAnimationFrame(loop);
