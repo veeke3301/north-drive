@@ -1,3 +1,4 @@
+import {F90_CLOCKS,makeF90Dash,makeF90CenterStack,makeF90Cluster,paintF90Clocks} from './f90-cockpit.js';
 import {JZX_CLOCKS,makeJzxDash,makeJzxCenterStack,makeJzxBinnacle,paintJzxClocks} from './jzx100-cockpit.js';
 import {PRIORA_CLOCKS,makePrioraCluster,makePrioraDash,makePrioraCenterStack,paintPrioraClocks} from './priora-cockpit.js';
 import {E34_CLOCKS,makeE34Binnacle,makeE34Dash,makeE34CenterStack,paintE34Clocks} from './e34-cockpit.js';
@@ -220,13 +221,8 @@ function staticScreen(type,accent){
  const cv=document.createElement('canvas');cv.width=256;cv.height=85;
  const cx=cv.getContext('2d');const grad=cx.createLinearGradient(0,0,0,85);
  grad.addColorStop(0,'#1b2b35');grad.addColorStop(1,'#0e181f');cx.fillStyle=grad;cx.fillRect(0,0,256,85);
- cx.fillStyle=accent;cx.font='bold 20px system-ui';cx.fillText(type==='screen'?'NORTH DRIVE':type==='inset'?'АУДИО':'СЕВЕРНЫЙ ЛЕС',16,33);
- cx.fillStyle='#8495a0';cx.font='13px system-ui';cx.fillText(type==='screen'?'СЕВЕРНЫЙ ЛЕС':'NORTH DRIVE',16,63);
- if(type==='screen'){
-   cx.strokeStyle='#496371';cx.lineWidth=1.5;cx.beginPath();cx.moveTo(187,84);
-   cx.bezierCurveTo(188,53,221,47,197,35);cx.bezierCurveTo(188,29,177,28,185,0);cx.stroke();
-   cx.fillStyle=accent;cx.beginPath();cx.arc(213,44,4,0,2*PI);cx.fill();
- }
+ cx.fillStyle=accent;cx.font='bold 20px system-ui';cx.fillText(type==='inset'?'АУДИО':'СЕВЕРНЫЙ ЛЕС',16,33);
+ cx.fillStyle='#8495a0';cx.font='13px system-ui';cx.fillText('NORTH DRIVE',16,63);
  const tx=new T.CanvasTexture(cv);tx.colorSpace=T.SRGBColorSpace;return new T.MeshBasicMaterial({map:tx});
 }
 function consoles(cfg,mats){
@@ -235,7 +231,6 @@ function consoles(cfg,mats){
  const layout={
    classic:[.33,.293,.999,'square'],
    vertical:[.308,.355,.985,'round'],
-   screen:[.43,.272,1.04,'square'],
    inset:[.39,.347,.993,'square'],
  };
  const [ww,hh,top,ventStyle]=layout[k],shift=k==='classic'?d*.085:0;
@@ -244,28 +239,10 @@ function consoles(cfg,mats){
  const dashSide=-(Math.sign(d)||-1);
  g.add(vent(k==='vertical'?.087:.118,k==='vertical'?.087:.061,dashSide*w*.79,y+.012,z+.116,ventStyle,mats),
    vent(k==='vertical'?.080:.113,k==='vertical'?.080:.060,-dashSide*w*.82,y+.030,z+.123,ventStyle,mats));
- if(k==='screen'||k==='inset'){
-   const screenW=k==='screen'?.335:.265,tempY=k==='screen'?top+.084:top+.032;
+ if(k==='inset'){
+   const screenW=.265,tempY=top+.032;
    g.add(block(screenW+.025,.124,.050,shift,tempY,back-.050,mats.dark),
      face(staticScreen(k, c),screenW,.105,shift,tempY,back-.021));
-   if(k==='screen'){
-     // 2017 dashboard layout: freestanding glass display above twin vents,
-     // horizontal satin blade and console-mounted rotary control.
-     const faceZ=back-.021;
-     g.add(block(screenW+.017,.005,.009,shift,tempY-.057,faceZ+.005,mats.metal),
-       block(ww+.018,.012,.021,shift,y-.076,back+.070,mats.metal),
-       block(.191,.035,.025,shift,y-.154,back+.071,mats.dark),
-       block(.066,.010,.008,shift,y-.151,back+.086,mats.trim));
-     for(const side of [-1,1]){
-       g.add(knob(.029,side*.138,y-.154,back+.083,mats.metal),
-         knob(.023,side*.138,y-.154,back+.093,mats.dark));
-       g.add(block(w*.37,.010,.008,side*w*.58,y-.057,z+.126,mats.metal));
-     }
-     for(let i=0;i<8;i++)g.add(block(.015,.006,.010,(i-3.5)*.021,y-.197,back+.078,mats.dark));
-     const controlZ=back+.365;
-     g.add(tube({pos:[.104,y-.235,controlZ],scale:[.037,.018,.037]},capGeo,mats.metal),
-       tube({pos:[.104,y-.223,controlZ],scale:[.031,.010,.031]},capGeo,mats.dark));
-   }
  }
  if(k==='classic')g.add(makeE34CenterStack(cfg,mats,{block,vent,knob}));
  if(k==='vertical')g.add(block(ww*.78,.041,.020,shift,y-.087,back+.063,mats.dark),
@@ -281,7 +258,7 @@ function consoles(cfg,mats){
  g.add(block(ww*.82,.114,.38,shift,y-.342,back+.287,mats.lower),
    block(ww*.65,.044,.23,shift,y-.270,back+.316,mats.trim));
  const light=new T.MeshBasicMaterial({color:cfg.palette[4]});
- if(k==='screen'||k==='inset'){
+ if(k==='inset'){
    for(const s of [-1,1])g.add(block(w*.46,.004,.007,s*w*.42,y-.052,z+.120,light));
  }
  return g;
@@ -337,18 +314,35 @@ function jzxGauges(cfg,mats){
  }
  update(read);return {g,update,read};
 }
+function f90Gauges(cfg,mats){
+ const profile=getVehicle('f90'),cv=document.createElement('canvas');
+ cv.width=F90_CLOCKS.width;cv.height=F90_CLOCKS.height;
+ const ctx=cv.getContext('2d',{alpha:false}),tx=new T.CanvasTexture(cv);
+ tx.colorSpace=T.SRGBColorSpace;tx.generateMipmaps=true;tx.minFilter=T.LinearMipmapLinearFilter;
+ const g=makeF90Cluster(cfg,mats,tx,{skinGrid}),read={speed:0,rpm:profile.idleRpm,gear:1};
+ let prevSpeed=-1,prevRpm=-1,prevGear;
+ function update(state){
+   const speed=Math.max(0,Number(state.speed)||0),rpm=Math.max(0,Number(state.rpm)||0),gear=state.gear;
+   Object.assign(read,{speed,rpm,gear});
+   const sp=Math.round(speed*2),rv=Math.round(rpm/20);
+   if(prevSpeed===sp&&prevRpm===rv&&prevGear===gear)return;
+   prevSpeed=sp;prevRpm=rv;prevGear=gear;
+   paintF90Clocks(ctx,{speed,rpm,gear,redline:profile.redline});tx.needsUpdate=true;
+ }
+ update(read);return {g,update,read};
+}
 function gauges(id,cfg,mats){
  const profile=getVehicle(id),kind=cfg.cluster,d=cfg.driverX;
- const width=kind==='digital-widescreen'?.557:kind==='green-round'?.474:.498;
- const height=kind==='digital-widescreen'?.159:.192;
- const y=cfg.dashY+.187+(kind==='digital-widescreen'?.044:0),z=cfg.dashZ+.196;
+ const width=kind==='green-round'?.474:.498;
+ const height=.192;
+ const y=cfg.dashY+.187,z=cfg.dashZ+.196;
  const cv=document.createElement('canvas');cv.width=560;cv.height=194;
  const ctx=cv.getContext('2d',{alpha:false});
  const tx=new T.CanvasTexture(cv);tx.colorSpace=T.SRGBColorSpace;
  const g=new T.Group();
  const angle=-.045;
  const c=cfg.palette[4];
- const scales=kind==='green-round'?[220,8]:kind==='digital-widescreen'?[320,8]:kind==='silver-triple'?[320,8]:[280,8];
+ const scales=kind==='green-round'?[220,8]:kind==='silver-triple'?[320,8]:[280,8];
  const bezel=block(width+.044,height+.04,.063,d,y,z-.016,mats.dark);
  bezel.rotation.x=angle;g.add(bezel);
  const hood=block(width+.061,.024,.139,d,y+height*.56,z-.016,mats.leather);
@@ -386,35 +380,21 @@ function gauges(id,cfg,mats){
  const update=(s)=>{
    const speed=Math.max(0,Number(s.speed)||0), rpm=Math.max(0,Number(s.rpm)||0),gear=s.gear<0?'R':String(s.gear||1);
    Object.assign(read,{speed,rpm,gear:s.gear});
-   ctx.fillStyle=kind==='digital-widescreen'?'#111922':'#11181d';ctx.fillRect(0,0,560,194);
-   if(kind==='digital-widescreen'){
-     // The launch-car digital panel recreates two circular instruments;
-     // both needles are driven by live telemetry rather than static labels.
-     drawDial(131,91,77,320,40,speed,'КМ/Ч','#deeced','#f5e5dd');
-     drawDial(429,91,77,8,1,rpm/1000,'×1000','#deeced','#f38c72',profile.redline/1000);
-     txt(gear,280,113,'#fffff8',46,'center',true);
-     ctx.fillStyle='#426c96';ctx.fillRect(264,46,8,13);
-     ctx.fillStyle='#3c446b';ctx.fillRect(274,46,8,13);
-     ctx.fillStyle='#b64146';ctx.fillRect(284,46,8,13);
-     txt('СЕВЕРНЫЙ ЛЕС',280,151,'#b3c2ca',12,'center',true);
-     txt(Math.round(speed),131,179,'#deeced',16,'center',true);
-     txt((rpm/1000).toFixed(1),429,179,'#deeced',16,'center',true);
-   }else{
-     const highlight=kind==='amber-twin'?'#e7bf9c':kind==='green-round'?'#c2e0cd':kind==='ivory-triple'?'#f0eaca':'#e0e6e8';
-     const needle=kind==='green-round'?'#d8fbeb':kind==='silver-triple'?'#f58f78':'#f6a878';
-     const r=kind==='green-round'?75:81;
-     drawDial(kind==='ivory-triple'?124:140,90,r,scales[0],scales[0]===220?20:scales[0]===200?20:40,speed,'КМ/Ч',highlight,needle);
-     drawDial(kind==='ivory-triple'?436:420,90,r,scales[1],1,rpm/1000,'×1000',highlight,needle,profile.redline/1000);
-     if(kind.includes('triple')){
-       const dialR=kind==='silver-triple'?42:34;
-       arc(280,88,dialR,0,2*PI,kind==='silver-triple'?3.2:1.8,kind==='silver-triple'?'#b9c1c6':'#677577');
-     }
-     txt(gear,280,106,kind==='amber-twin'?'#f2ae75':highlight,kind==='silver-triple'?38:32,'center',true);
-     txt(kind==='green-round'?'ПЕРЕДАЧА':'DRIVE',280,130,'#859ca3',11);
-     if(kind==='amber-twin'){
-       ctx.fillStyle='#452e22';ctx.fillRect(210,151,140,21);
-       txt(Math.round(speed)+' КМ/Ч',280,166,'#e3a671',13);
-     }
+   ctx.fillStyle='#11181d';ctx.fillRect(0,0,560,194);
+   const highlight=kind==='amber-twin'?'#e7bf9c':kind==='green-round'?'#c2e0cd':kind==='ivory-triple'?'#f0eaca':'#e0e6e8';
+   const needle=kind==='green-round'?'#d8fbeb':kind==='silver-triple'?'#f58f78':'#f6a878';
+   const r=kind==='green-round'?75:81;
+   drawDial(kind==='ivory-triple'?124:140,90,r,scales[0],scales[0]===220?20:scales[0]===200?20:40,speed,'КМ/Ч',highlight,needle);
+   drawDial(kind==='ivory-triple'?436:420,90,r,scales[1],1,rpm/1000,'×1000',highlight,needle,profile.redline/1000);
+   if(kind.includes('triple')){
+     const dialR=kind==='silver-triple'?42:34;
+     arc(280,88,dialR,0,2*PI,kind==='silver-triple'?3.2:1.8,kind==='silver-triple'?'#b9c1c6':'#677577');
+   }
+   txt(gear,280,106,kind==='amber-twin'?'#f2ae75':highlight,kind==='silver-triple'?38:32,'center',true);
+   txt(kind==='green-round'?'ПЕРЕДАЧА':'DRIVE',280,130,'#859ca3',11);
+   if(kind==='amber-twin'){
+     ctx.fillStyle='#452e22';ctx.fillRect(210,151,140,21);
+     txt(Math.round(speed)+' КМ/Ч',280,166,'#e3a671',13);
    }
    tx.needsUpdate=true;
  };
@@ -473,7 +453,7 @@ export function makeCabin(id){
    metal:material(p[3],.38,.67),dark:material(0x161b21,.76),
    paint:vehiclePaint(0x374a5a,.32,.50),accent:tone(p[4],1.22),
  };
- const baseConsole=id==='jzx100'?makeJzxCenterStack(cfg,mats,{block,knob}):id==='priora'?makePrioraCenterStack(cfg,mats,{block,knob}):consoles(cfg,mats);
+ const baseConsole=id==='f90'?makeF90CenterStack(cfg,mats,{skinGrid,block,knob,disc:(r,h,x,y,z,mat)=>tube({pos:[x,y,z],scale:[r,h,r]},capGeo,mat)}):id==='jzx100'?makeJzxCenterStack(cfg,mats,{block,knob}):id==='priora'?makePrioraCenterStack(cfg,mats,{block,knob}):consoles(cfg,mats);
  function staticShell(shared){
    const parts=new T.Group();
    // Keep the factory static meshes identical until a licensed shell loads.
@@ -488,6 +468,9 @@ export function makeCabin(id){
      }else if(id==='jzx100'){
        mats.leather.side=T.DoubleSide;
        parts.add(makeJzxDash(cfg,mats,{dashLeadingEdge,dashStations,skinGrid,block}));
+     }else if(id==='f90'){
+       mats.leather.side=T.DoubleSide;
+       parts.add(makeF90Dash(cfg,mats,{dashLeadingEdge,dashStations,skinGrid,block}));
      }else parts.add(moldedDash(cfg,mats));
    }
    parts.add(bonnet(cfg,mats),doorsAndRoof(cfg,mats,!shared),baseConsole,
@@ -497,7 +480,7 @@ export function makeCabin(id){
    return bake(parts);
  }
  const cabin=staticShell(false),factory=id==='w212'?cabin.children.slice():null;
- const cluster=id==='e34'?e34Gauges(cfg,mats):id==='priora'?prioraGauges(cfg,mats):id==='jzx100'?jzxGauges(cfg,mats):gauges(id,cfg,mats),{wheel,rotor,rimRadius}=steeringWheel(cfg,mats);
+ const cluster=id==='e34'?e34Gauges(cfg,mats):id==='priora'?prioraGauges(cfg,mats):id==='jzx100'?jzxGauges(cfg,mats):id==='f90'?f90Gauges(cfg,mats):gauges(id,cfg,mats),{wheel,rotor,rimRadius}=steeringWheel(cfg,mats);
  const driver=makeDriverHands(cfg,wheel,rimRadius);
  cabin.add(cluster.g,wheel,driver.root,driver.brake,driver.selector);
  let alternate;
