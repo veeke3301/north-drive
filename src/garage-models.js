@@ -636,5 +636,7 @@ export function makeGarageModel(id) {
    wheelbase:(roll.wheels[1].hub.position.z-roll.wheels[0].hub.position.z),
    frontTrack:Math.abs(roll.wheels[2].hub.position.x-roll.wheels[0].hub.position.x),
    rearTrack:Math.abs(roll.wheels[3].hub.position.x-roll.wheels[1].hub.position.x)};
- return {car,wheels:roll.wheels,paint,lamps:front.glow,tail:front.tail,spec,dimensions,reference:id==='w212'?W212_EXT_REFERENCES:id==='priora'?PRIORA_EXT_REFERENCES:id==='e34'?E34_EXT_REFERENCES:id==='f90'?F90_EXT_REFERENCES:id==='jzx100'?JZX100_EXT_REFERENCES:null,lightX:c.width*.36,lightY:.747,lightZ:c.frontZ};
+ // Anchor the bonnet view above this body's own nose, behind the front trim.
+ const hoodMount=Object.freeze({y:topPoint(c,c.frontZ+.07,0)[1]+.44,z:c.frontZ+.98});
+ return {hoodMount,car,wheels:roll.wheels,paint,lamps:front.glow,tail:front.tail,spec,dimensions,reference:id==='w212'?W212_EXT_REFERENCES:id==='priora'?PRIORA_EXT_REFERENCES:id==='e34'?E34_EXT_REFERENCES:id==='f90'?F90_EXT_REFERENCES:id==='jzx100'?JZX100_EXT_REFERENCES:null,lightX:c.width*.36,lightY:.747,lightZ:c.frontZ};
 }

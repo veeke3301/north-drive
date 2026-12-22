@@ -70,7 +70,7 @@ try{
   const errors=await setup(desktop);
   for(const {id,idleRpm} of VEHICLES){
     await openCar(desktop,id);
-    if(await camera(desktop)!=='chase')await desktop.keyboard.press('c');
+    for(let i=0;i<2&&await camera(desktop)!=='chase';i++)await desktop.keyboard.press('c');
     await wcam(desktop,'chase');
     assert.ok(Math.abs((await digits(desktop,'#rpm'))-idleRpm)<=18,'dashboard starts with selected engine');
     await desktop.keyboard.press('c');
@@ -80,6 +80,9 @@ try{
     await desktop.keyboard.up('w');
     await shot(desktop,'cockpit-'+id);
     assert.ok(await digits(desktop,'#rpm')>=idleRpm);
+    await desktop.click('#camera');
+    await wcam(desktop,'hood');
+    if(id==='e34')await shot(desktop,'hood-e34');
     await desktop.click('#camera');
     await wcam(desktop,'chase');
     await desktop.click('#pause');
@@ -110,6 +113,9 @@ try{
   await input.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   const touches=await mobile.evaluate(()=>window.__ndCockpitSmoke.pointers);
   for(const name of ['throttle','right'])assert.ok(touches.some(e=>e.name===name&&e.trusted&&e.type==='touch'));
+  await mobile.tap('#camera');
+  await wcam(mobile,'hood');
+  await shot(mobile,'mobile-hood-jzx100');
   await mobile.tap('#camera');
   await wcam(mobile,'chase');
   assert.deepEqual(errors,[]);

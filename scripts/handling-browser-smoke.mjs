@@ -91,6 +91,8 @@ try{
    await view(page,'cockpit');
    if(shots)await page.screenshot({path:resolve(shots,'handling-'+(mobile?'mobile':'desktop')+'.png')});
    if(mobile)await page.tap('#camera');else await page.click('#camera');
+   await view(page,'hood');
+   if(mobile)await page.tap('#camera');else await page.click('#camera');
    await view(page,'chase');
    assert.deepEqual(errors,[]);
    console.log(JSON.stringify({profile:mobile?'mobile':'desktop',enteredKph:entered.speed,turnedSlip:slip(turned),releasedSlip:slip(released),releasedKph:released.speed,steerReleased:released.steer,yawReleased:released.omega,distanceProgress:released.s-entered.s}));

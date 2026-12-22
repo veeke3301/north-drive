@@ -50,7 +50,7 @@ try{
    await ready('#start');await draw(30);await page.select('#season-select','summer');
    await tap('#menu-garage');await ready('[data-vehicle="jzx100"]');await tap('button[data-vehicle="jzx100"]');
    await tap('#garage-start');await state('driving');
-   if(await page.$eval('#camera',e=>e.dataset.view)!=='cockpit')await tap('#camera');
+   for(let i=0;i<2&&await page.$eval('#camera',e=>e.dataset.view)!=='cockpit';i++)await tap('#camera');
    const cdp=await page.createCDPSession();
    if(mobile){
      const center=await(await ready('[data-input=throttle]')).clickablePoint();

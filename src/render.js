@@ -2,6 +2,7 @@ import {loadSharedW212} from './licensed-w212-cabin.js';
 import {selectGuestBody} from './licensed-jzx.js';
 import {makeCockpitCamera} from './cockpit-camera.js';
 import {makeChaseCamera} from './chase-camera.js';
+import {makeHoodCamera} from './hood-camera.js';
 import * as T from 'three';
 import {CHUNK,sampleRoad,worldPoint,terrainElevation,seeded} from './road.js';
 import {vegetation,winterBiome} from './vegetation.js';
@@ -411,7 +412,7 @@ export function createView(canvas,options={}){
  let lastView='',lastTick=0,quality=1,vw=0,vh=0,frames=0,total=0;
  let originIndex=null,originX=0,originZ=0,lastPlan=null;
  const rover=vec(),desired=vec(),aim=vec(),smoothLook=vec(),heading=vec(),right=vec();
- const followCockpit=makeCockpitCamera(),followChase=makeChaseCamera();
+ const followCockpit=makeCockpitCamera(),followChase=makeChaseCamera(),followHood=makeHoodCamera();
  function resize(){
    vw=Math.max(1,canvas.clientWidth);vh=Math.max(1,canvas.clientHeight);
    gl.setPixelRatio(Math.min(window.devicePixelRatio || 1,profile.pixelCap)*profile.scale*quality);
@@ -488,7 +489,9 @@ export function createView(canvas,options={}){
       if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix();}
       lastView=raw;
    }else if(!menu){
-      const fov=followChase(cam,smoothLook,rover,heading,h.grade,state.speed,dt,reduced,lastView!==raw);
+      const fov=view==='hood'
+         ?followHood(cam,smoothLook,rig.hoodMount,car,heading,h.grade,state,dt,reduced,lastView!==raw)
+         :followChase(cam,smoothLook,rover,heading,h.grade,state.speed,dt,reduced,lastView!==raw);
       if(Math.abs(cam.fov-fov)>.025){cam.fov=fov;cam.updateProjectionMatrix();}
       lastView=raw;
    }else{

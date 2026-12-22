@@ -82,6 +82,9 @@ try {
     assert.notEqual(first, second, 'camera switches via C');
     await screenshot(desktop, 'cockpit');
     await desktop.click('#camera');
+    const third = await camera(desktop);
+    assert.ok(third!==first&&third!==second,'third camera is selectable');
+    await desktop.click('#camera');
     assert.equal(await camera(desktop), first, 'camera button cycles back');
     const mute = () => desktop.$eval('#mute', el => el.getAttribute('aria-pressed'));
     const unmuted = await mute();

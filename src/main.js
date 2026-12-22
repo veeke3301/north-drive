@@ -4,6 +4,7 @@ import {initFullscreen} from './fullscreen.js';
 import {bindDriveInterruptions,pressDrivingKey} from './drive-interruptions.js';
 import {bindWebGLRecovery,restoreGraphicsState} from './webgl-recovery.js';
 import {createView} from './render.js';
+import {VIEW_LABELS,normalizeCameraView,nextCameraView} from './hood-camera.js';
 import {DUSK_ROUTE,readWinterDusk,writeWinterDusk} from './winter-dusk.js';
 import {SNOW_ROUTE,readWinterSnow,writeWinterSnow} from './winter-snow.js';
 import {RAIN_ROUTE,RAIN_LEVEL,RAIN_WIPER_LABELS,RAIN_WIPER_SHORT,nextRainWiper,normalizeRainWiper,readSummerRain,writeSummerRain} from './summer-rain.js';
@@ -31,7 +32,7 @@ let prefs=readPreferences(store());
 let garage=readGarage(store());
 let toyotaBody=getSetting('jzx100Body','studio')==='guest'?'guest':'studio';
 let car=createCar(garage.vehicle),state='menu',returnState='menu',settingsTrigger=null;
-let camera=getSetting('camera','chase')==='cockpit'?'cockpit':'chase',muted=getSetting('muted','0')==='1';
+let camera=normalizeCameraView(getSetting('camera','chase')),muted=getSetting('muted','0')==='1';
 let view, frameId, last=performance.now(), elapsed=0, accumulator=0, uiLast=-1, audioLast=0, lost=false;
 let wheelPointer=null,wheelAim=0,wheelValue=0;
 const wheel=ui['touch-wheel'],settings=ui['settings-dialog'];
@@ -256,7 +257,9 @@ wheel.addEventListener('contextmenu',e=>e.preventDefault());
 for(const ev of ['pointerup','pointercancel'])window.addEventListener(ev,e=>{if(contacts.delete(e.pointerId))syncPedals();endWheel(e);});
 
 function syncView(){
- ui.camera.dataset.view=camera;ui['camera-name'].textContent=camera==='chase'?'СЗАДИ':'САЛОН';
+ ui.camera.dataset.view=camera;ui['camera-name'].textContent=VIEW_LABELS[camera];
+ const next=VIEW_LABELS[nextCameraView(camera)],viewLabel='Вид: '+VIEW_LABELS[camera]+'. Следующий вид: '+next+'.';
+ ui.camera.title=viewLabel+' (C)';ui.camera.setAttribute('aria-label',viewLabel);
  ui.mute.setAttribute('aria-pressed',String(muted));
  ui.mute.title=(muted?'Включить звук':'Отключить звук')+' (M)';
  ui['setting-muted'].checked=muted;
@@ -353,7 +356,7 @@ function pause(){
  if(state==='driving'){show('paused');ui.resume.focus({preventScroll:true});}
  else if(state==='paused'){audio.unlock();show('driving');ui.resume.blur();}
 }
-function toggleCamera(){camera=camera==='chase'?'cockpit':'chase';saveSetting('camera',camera);syncView();}
+function toggleCamera(){camera=nextCameraView(camera);saveSetting('camera',camera);syncView();}
 function setMute(next){
  muted=next;saveSetting('muted',muted?'1':'0');syncView();
 }

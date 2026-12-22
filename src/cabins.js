@@ -1,3 +1,4 @@
+import {PRIORA_CLOCKS,makePrioraCluster,makePrioraDash,makePrioraCenterStack,paintPrioraClocks} from './priora-cockpit.js';
 import {E34_CLOCKS,makeE34Binnacle,makeE34Dash,makeE34CenterStack,paintE34Clocks} from './e34-cockpit.js';
 import {vehiclePaint} from './reflections.js';
 import * as T from 'three';
@@ -307,15 +308,33 @@ function consoles(cfg,mats){
 }
 function e34Gauges(cfg,mats){
  const profile=getVehicle('e34'),cv=document.createElement('canvas');
- cv.width=E34_CLOCKS.width;cv.height=E34_CLOCKS.height;
+ cv.width=E34_CLOCKS.textureWidth;cv.height=E34_CLOCKS.textureHeight;
  const ctx=cv.getContext('2d',{alpha:false}),tx=new T.CanvasTexture(cv);
- tx.colorSpace=T.SRGBColorSpace;tx.generateMipmaps=false;tx.minFilter=T.LinearFilter;
+ ctx.scale(cv.width/E34_CLOCKS.width,cv.height/E34_CLOCKS.height);
+ // Downsample the small instrument face properly at the normal eye point.
+ // The logical canvas layout and physical speed/RPM scales stay unchanged.
+ tx.colorSpace=T.SRGBColorSpace;tx.generateMipmaps=true;tx.minFilter=T.LinearMipmapLinearFilter;
  const g=makeE34Binnacle(cfg,mats,tx),read={speed:0,rpm:profile.idleRpm,gear:1};
  function update(state){
    const speed=Math.max(0,Number(state.speed)||0),rpm=Math.max(0,Number(state.rpm)||0),gear=state.gear;
    // No event/state data is invented for the decorative, unpowered auxiliary faces.
    Object.assign(read,{speed,rpm,gear});
    paintE34Clocks(ctx,{speed,rpm,gear,redline:profile.redline});
+   tx.needsUpdate=true;
+ }
+ update(read);
+ return {g,update,read};
+}
+function prioraGauges(cfg,mats){
+ const profile=getVehicle('priora'),cv=document.createElement('canvas');
+ cv.width=PRIORA_CLOCKS.width;cv.height=PRIORA_CLOCKS.height;
+ const ctx=cv.getContext('2d',{alpha:false}),tx=new T.CanvasTexture(cv);
+ tx.colorSpace=T.SRGBColorSpace;
+ const g=makePrioraCluster(cfg,mats,tx),read={speed:0,rpm:profile.idleRpm,gear:1};
+ function update(state){
+   const speed=Math.max(0,Number(state.speed)||0),rpm=Math.max(0,Number(state.rpm)||0),gear=state.gear;
+   Object.assign(read,{speed,rpm,gear});
+   paintPrioraClocks(ctx,{speed,rpm,gear,redline:profile.redline});
    tx.needsUpdate=true;
  }
  update(read);
@@ -469,7 +488,7 @@ export function makeCabin(id){
    metal:material(p[3],.38,.67),dark:material(0x161b21,.76),
    paint:vehiclePaint(0x374a5a,.32,.50),accent:tone(p[4],1.22),
  };
- const baseConsole=consoles(cfg,mats);
+ const baseConsole=id==='priora'?makePrioraCenterStack(cfg,mats,{block,knob}):consoles(cfg,mats);
  function staticShell(shared){
    const parts=new T.Group();
    // Keep the factory static meshes identical until a licensed shell loads.
@@ -478,6 +497,9 @@ export function makeCabin(id){
      if(id==='e34'){
        mats.leather.side=T.DoubleSide;
        parts.add(makeE34Dash(cfg,mats,{dashLeadingEdge,dashStations,skinGrid,block}));
+     }else if(id==='priora'){
+       mats.leather.side=T.DoubleSide;
+       parts.add(makePrioraDash(cfg,mats,{dashLeadingEdge,dashStations,skinGrid,block}));
      }else parts.add(moldedDash(cfg,mats));
    }
    parts.add(bonnet(cfg,mats),doorsAndRoof(cfg,mats,!shared),baseConsole,
@@ -487,7 +509,7 @@ export function makeCabin(id){
    return bake(parts);
  }
  const cabin=staticShell(false),factory=id==='w212'?cabin.children.slice():null;
- const cluster=id==='e34'?e34Gauges(cfg,mats):gauges(id,cfg,mats),{wheel,rotor,rimRadius}=steeringWheel(cfg,mats);
+ const cluster=id==='e34'?e34Gauges(cfg,mats):id==='priora'?prioraGauges(cfg,mats):gauges(id,cfg,mats),{wheel,rotor,rimRadius}=steeringWheel(cfg,mats);
  const driver=makeDriverHands(cfg,wheel,rimRadius);
  cabin.add(cluster.g,wheel,driver.root,driver.brake,driver.selector);
  let alternate;

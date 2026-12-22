@@ -1,7 +1,7 @@
 import {BufferGeometry,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial} from 'three';
 
 export const E34_CLOCKS=Object.freeze({
- width:640,height:244,speedLimit:300,rpmLimit:8000,
+ width:640,height:244,textureWidth:512,textureHeight:196,speedLimit:300,rpmLimit:8000,
  inset:Object.freeze({width:.417,height:.164}),
 });
 export const e34BinnacleCenter=cfg=>[cfg.driverX,cfg.dashY+.186,cfg.dashZ+.173];
@@ -153,13 +153,13 @@ export function paintE34Clocks(ctx,{speed,rpm,gear,redline}){
      const a=START+SWEEP*n/(count*4),major=n%4===0,stem=major?15:n%2===0?10:7;
      const a0=radial(x,y,a,r-4-stem),a1=radial(x,y,a,r-4);
      line(a0[0],a0[1],a1[0],a1[1],major?'#ded6c9':'#8c8275',major?2.45:1.55);
-     if(major){
-       const [tx,ty]=radial(x,y,a,r-28);
-       const emphatic=max!==300||n%8===0||n===count*4;
-       text(n/4*inc,tx,ty+5,emphatic?'#fcf2e3':'#d7cdbf',emphatic?17:11);
+     const labeled=max===300?n%12===0:n%8===0;
+     if(major&&labeled){
+       const [tx,ty]=radial(x,y,a,r-29);
+       text(n/4*inc,tx,ty+6,'#fff2e4',max===300?22:24);
      }
    }
-   text(caption,x,y+r*.48,'#d7c8b7',12);
+   text(caption,x,y+r*.49,'#d7c8b7',14);
    needle(x,y,r,e34NeedleAngle(value,max));
  }
  const aux=(x,unit,left,right)=>{

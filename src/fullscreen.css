@@ -8,5 +8,5 @@
 .fullscreen-tool svg{display:block;width:19px;height:19px;margin:auto}
 .fullscreen-tool [data-shrink],.fullscreen-tool[aria-pressed=true] [data-expand]{display:none}
 .fullscreen-tool[aria-pressed=true] [data-shrink]{display:block}
-@media(max-width:410px){.fullscreen-tool{min-width:42px}.tools #camera-name{display:none}.tools #camera{min-width:42px}}
+@media(max-width:410px){.fullscreen-tool{min-width:42px}.tools .camera-prefix{display:none}.tools #camera{min-width:42px;padding-inline:5px;font-size:10px}}
 @media(max-width:350px){.tools{gap:3px}.tools .glass{letter-spacing:0;padding-inline:5px}}
