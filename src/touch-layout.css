@@ -29,3 +29,38 @@
   bottom:calc(var(--touch-edge-bottom) + max(var(--touch-wheel-size),var(--touch-pedal-h)) + 8px)
  }
 }
+/* Only when a cockpit mirror is requested: on a shallow touch screen, keep
+   a manual gearbox from raising the instrument panel into the glass. The
+   instruments share the shift row horizontally, not the pedals' hit area. */
+@media(orientation:landscape) and (min-width:500px) and (min-height:311px) and (max-height:430px) and (pointer:coarse){
+ #drive[data-transmission=manual][data-state=driving]:has(#camera[data-view=cockpit]):has(#setting-rear-view-mirror:checked:not(:disabled)) #instruments{
+   right:calc(var(--touch-side-right) + var(--touch-shift-w)*2 + var(--touch-gap)*2);
+   bottom:calc(var(--touch-edge-bottom) + max(var(--touch-wheel-size),var(--touch-pedal-h)) + 8px);
+   padding-block:4px;
+ }
+ #drive[data-transmission=manual][data-swap-sides=true][data-state=driving]:has(#camera[data-view=cockpit]):has(#setting-rear-view-mirror:checked:not(:disabled)) #instruments{
+   right:auto;left:calc(var(--touch-side-left) + var(--touch-shift-w)*2 + var(--touch-gap)*2);
+ }
+}
+/* Capping the readout stack also clears the mirror with 125% pedals.
+   Only the mirror/manual case uses a lower middle slot in low aspect ratios. */
+@media(orientation:landscape) and (min-width:500px) and (min-height:346px) and (max-height:430px) and (pointer:coarse){
+ #drive[data-transmission=manual][data-state=driving]:has(#camera[data-view=cockpit]):has(#setting-rear-view-mirror:checked:not(:disabled)) #instruments .speed{font-size:23px}
+ #drive[data-transmission=manual][data-state=driving]:has(#camera[data-view=cockpit]):has(#setting-rear-view-mirror:checked:not(:disabled)) #instruments .tach{height:2px;margin:3px 0}
+ #drive[data-transmission=manual][data-state=driving]:has(#camera[data-view=cockpit]):has(#setting-rear-view-mirror:checked:not(:disabled)) #instruments .line{line-height:1.1;font-size:9px}
+ #drive[data-transmission=manual][data-state=driving]:has(#camera[data-view=cockpit]):has(#setting-rear-view-mirror:checked:not(:disabled)) #instruments #gear{font-size:11px;line-height:1.1}
+}
+@media(orientation:landscape) and (min-width:500px) and (min-height:311px) and (max-height:359px) and (pointer:coarse){
+ #drive[data-transmission=manual][data-state=driving][data-swap-sides]:has(#camera[data-view=cockpit]):has(#setting-rear-view-mirror:checked:not(:disabled)) #instruments{
+  left:50%;right:auto;transform:translateX(-50%);
+ }
+}
+/* Keep all four readouts visible under the toolbar on very shallow displays. */
+@media(orientation:landscape) and (max-height:345px) and (pointer:coarse){
+ #drive[data-state=driving] #instruments{padding:4px 7px}
+ #drive[data-transmission][data-state=driving] #instruments .speed{font-size:23px}
+ #drive[data-transmission][data-state=driving] #instruments .tach{height:2px;margin:3px 0}
+ #drive[data-state=driving] #instruments .line{line-height:1.1;font-size:9px}
+ #drive[data-state=driving] #instruments #gear{font-size:11px;line-height:1.1}
+ #drive[data-transmission=auto][data-state=driving] #instruments{bottom:calc(var(--touch-edge-bottom) + var(--touch-pedal-h) + 8px)}
+}

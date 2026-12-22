@@ -19,19 +19,19 @@ try{
    const safe=w<h?{top:44,bottom:34,left:5,right:12}:{top:0,bottom:21,left:30,right:35};
    await page.setViewport({width:w,height:h,isMobile:true,hasTouch:true,deviceScaleFactor:1});
    await client.send('Emulation.setSafeAreaInsetsOverride',{insets:safe});await page.setContent(html);
-   for(const manual of [true,false])for(const swap of [true,false])for(const size of [80,100,125])for(const wheel of [true,false]){
-     const issues=await page.evaluate(({manual,swap,size,wheel,safe})=>{
-       const d=document.getElementById('drive');d.dataset.state='driving';d.dataset.touchMode=wheel?'wheel':'buttons';
+   for(const manual of [true,false])for(const swap of [true,false])for(const size of [80,100,125])for(const wheel of [true,false])for(const mirror of [true,false]){
+     const issues=await page.evaluate(({manual,swap,size,wheel,safe,mirror})=>{
+       const d=document.getElementById('drive');d.dataset.state='driving';document.querySelector('#camera').dataset.view=mirror?'cockpit':'chase';document.querySelector('#setting-rear-view-mirror').checked=mirror;d.dataset.touchMode=wheel?'wheel':'buttons';
        document.querySelector('#touch-wheel').hidden=!wheel;for(const e of document.querySelectorAll('.steer button'))e.hidden=wheel;
        d.dataset.transmission=manual?'manual':'auto';d.dataset.swapSides=String(swap);d.style.setProperty('--touch-scale',size/100);
        document.getElementById('touch-shifts').hidden=!manual;for(const id of ['menu','pause-menu','garage-panel'])document.getElementById(id).hidden=true;
        const rect=e=>e.getBoundingClientRect(),over=(a,b)=>a.left<b.right-.01&&b.left<a.right-.01&&a.top<b.bottom-.01&&b.top<a.bottom-.01;
-       const sig=[...document.querySelectorAll('[data-turn-signal]')].map(rect);
+       const sig=[...document.querySelectorAll('[data-turn-signal],#instruments')].map(rect);
        const els=[...document.querySelectorAll('#touch-controls button,#touch-wheel,.journey,.tools')].filter(e=>e.checkVisibility());
        return sig.flatMap((s,i)=>[...(s.left<safe.left||s.right>innerWidth-safe.right||s.top<safe.top||s.bottom>innerHeight-safe.bottom?['outside safe area '+i]:[]),
          ...els.filter(e=>over(s,rect(e))).map(e=>(e.dataset.input||e.id||e.className)+' #'+i)]);
-     },{manual,swap,size,wheel,safe});
-     assert.deepEqual(issues,[],JSON.stringify({w,h,manual,swap,size,wheel,issues}));cases++;
+     },{manual,swap,size,wheel,safe,mirror});
+     assert.deepEqual(issues,[],JSON.stringify({w,h,manual,swap,size,wheel,mirror,issues}));cases++;
    }
  }
  console.log(JSON.stringify({cases,overlaps:0,offscreen:0}));
