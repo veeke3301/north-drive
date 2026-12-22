@@ -1,3 +1,4 @@
+import {makeSignalLenses,signalLens} from './turn-signals.js';
 import * as T from 'three';
 
 // VAZ-2170 four-door saloon, early front and rear bumpers (not Priora 2).
@@ -33,7 +34,7 @@ function wrap(c,d,s,u,y,l,api){
  return [mix(x,edge[0]+s*l*.25,jitter),y,mix(sweptAt(c,z,1),edge[2]+d*l,jitter)];
 }
 export function prioraFascia(c,paint,api){
- const {facade,facePt,linePath,shell,materials}=api,items=[];
+ const {facade,facePt,linePath,shell,materials}=api,items=[],signals=makeSignalLenses(amber);
  const beam=mat(0xc1ced0,.28,.24,0xffe6bb),tail=mat(0x9c202a,.19,.30,0xed2330);
  const add=(p,d,m,s=1,l=.009)=>items.push(facade(c,p,d,m,s,l));
  const line=(p,d,m,s=1,l=.016,width=.006)=>items.push(linePath(p.map(([u,y])=>facePt(c,u*s,y,d,l)),width,width,m));
@@ -79,6 +80,7 @@ export function prioraFascia(c,paint,api){
      }
    }
    strip([[1.032,.839,.665],[1.084,.830,.693],[1.135,.800,.748]],-1,s,darkReflector,.023);
+   wp([[1.032,.808],[1.049,.832],[1.082,.822],[1.114,.793],[1.106,.757],[1.078,.744],[1.043,.769]],-1,s,signalLens(signals,s),.033);
    add(rect(.713,.436,.057,.032),-1,darkReflector,s,.019);
    // High triangular rear lamps on the rear quarters. The clear centre band
    // remains visible from the side; the boot itself is entirely painted.
@@ -87,14 +89,14 @@ export function prioraFascia(c,paint,api){
    strip(rr.slice(1,-1).map(([u,t,b])=>[u,t-.009,b+.008]),1,s,red,.018);
    strip([[.662,.865,.813],[.750,.880,.817],[.855,.884,.817],[.974,.877,.818],[1.043,.862,.815],[1.117,.832,.805],[1.150,.810,.799]],1,s,tail,.022);
    strip([[.666,.759,.724],[.700,.795,.711],[.777,.806,.712],[.897,.808,.716],[.984,.807,.725],[1.054,.803,.743],[1.107,.788,.754],[1.142,.770,.763]],1,s,clear,.025);
-   wp(oval(.858,.760,.043,.030,14),1,s,amber,.028);
+   wp(oval(.858,.760,.043,.030,14),1,s,signalLens(signals,s),.028);
    const re=[[.548,.445],[.579,.412],[.771,.413],[.817,.447],[.801,.465],[.577,.461]];add(re,1,red,s,.018);
    line([[.641,.883],[.622,.822],[.612,.701],[.620,.627],[.547,.605],[.26,.597],[0,.597]],1,rubber,s,.018,.006);
  }
- return {items,glow:[beam],tail};
+ return {items,glow:[beam],tail,signals};
 }
 
-export function prioraPanelDetails(c,paint,{zAt,sideAt,sweptAt,topPoint,shell,linePath,block}){
+export function prioraPanelDetails(c,paint,{zAt,sideAt,sweptAt,topPoint,shell,linePath,block},signals){
  const parts=[];
  const top=(t,u,dy=.004)=>{let [x,y,z]=topPoint(c,zAt(c,t),u);return [x,y+dy,z];};
  for(const s of [-1,1]){
@@ -110,7 +112,7 @@ export function prioraPanelDetails(c,paint,{zAt,sideAt,sweptAt,topPoint,shell,li
    }
    // Oval amber fender repeater, present on the early 2170 without mirror indicators.
    const lens=Array.from({length:14},(_,i)=>side(-.231+.0085*Math.cos(i*Math.PI/7),.733+.016*Math.sin(i*Math.PI/7),.010));
-   const ix=[];for(let i=1;i<lens.length-1;i++)ix.push(0,i,i+1);parts.push(shell(lens.flat(),ix,amber));
+   const ix=[];for(let i=1;i<lens.length-1;i++)ix.push(0,i,i+1);parts.push(shell(lens.flat(),ix,signals?signalLens(signals,s):amber));
    parts.push(linePath([[.328,.851],[.382,.789],[.445,.748],[.486,.707]].map(([t,u])=>top(t,u*s)),.006,.005,rubber));
    const ledge=[[-.20,.269],[-.13,.233],[.085,.232],[.189,.251]].map(([t,y])=>side(t,y,.012));
    parts.push(linePath(ledge,.024,.016,paint));

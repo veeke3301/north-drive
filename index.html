@@ -36,7 +36,13 @@
     </aside>
    </header>
    <div id="headlight-status" class="sr-only" role="status"></div>
+   <div id="signal-status" class="sr-only" role="status"></div>
    <div id="instruments" aria-label="Приборы">
+    <div id="signal-controls" role="group" aria-label="Указатели поворота">
+     <button class="glass" data-turn-signal="left" type="button" aria-label="Левый поворотник" aria-pressed="false" aria-keyshortcuts="[" title="Левый поворотник ([)" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M5 12l6-6m-6 6 6 6"/></svg></button>
+     <button class="glass" data-turn-signal="hazard" type="button" aria-label="Аварийная сигнализация" aria-pressed="false" aria-keyshortcuts="&#92;" title="Аварийная сигнализация (\)" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4 9 15H3L12 4Zm0 6v3m0 3h.01"/></svg></button>
+     <button class="glass" data-turn-signal="right" type="button" aria-label="Правый поворотник" aria-pressed="false" aria-keyshortcuts="]" title="Правый поворотник (])" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m14 0-6-6m6 6-6 6"/></svg></button>
+    </div>
     <div class="line"><span id="surface">СНЕГ</span><span id="gear" aria-label="Текущая передача">1</span></div>
     <div class="speed"><span id="speed">0</span><small>КМ/Ч</small></div>
     <div class="tach"><div id="tach-fill"></div></div>
@@ -207,7 +213,7 @@
     </div>
    </dialog>
    <div id="unsupported" class="overlay" hidden><section class="pane"><h2 id="graphics-message-title">3D недоступно</h2><p id="graphics-message-detail" role="status">Для запуска нужен браузер с WebGL&nbsp;2 и включённым аппаратным ускорением.</p><button id="retry" class="action" type="button">ПОВТОРИТЬ</button></section></div>
-   <footer id="hints"><span><kbd data-drive-hint="throttle">W</kbd> газ</span><span><kbd data-drive-hint="left">A</kbd><kbd data-drive-hint="right">D</kbd> руль</span><span><kbd data-drive-hint="brake">S</kbd> тормоз / назад</span><span><kbd data-drive-hint="handbrake">Пробел</kbd> ручник</span><span><kbd>C</kbd> камера</span><span><kbd>L</kbd> фары</span><span><kbd>R</kbd> на дорогу</span><span id="manual-hints" hidden><kbd>Shift</kbd> выше <kbd>Ctrl</kbd> ниже</span></footer>
+   <footer id="hints"><span><kbd data-drive-hint="throttle">W</kbd> газ</span><span><kbd data-drive-hint="left">A</kbd><kbd data-drive-hint="right">D</kbd> руль</span><span><kbd data-drive-hint="brake">S</kbd> тормоз / назад</span><span><kbd data-drive-hint="handbrake">Пробел</kbd> ручник</span><span><kbd>C</kbd> камера</span><span><kbd>L</kbd> фары</span><span><kbd>[</kbd><kbd>]</kbd> поворотники <kbd>\</kbd> аварийка</span><span><kbd>R</kbd> на дорогу</span><span id="manual-hints" hidden><kbd>Shift</kbd> выше <kbd>Ctrl</kbd> ниже</span></footer>
    <noscript>Для запуска NORTH DRIVE включите JavaScript.</noscript>
   </main>
   <script type="module" src="/src/main.js"></script>

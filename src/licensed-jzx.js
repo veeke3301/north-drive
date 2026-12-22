@@ -1,3 +1,5 @@
+import {bindJzxSignalLenses} from './jzx-signal-lenses.js';
+import {applyTurnSignals} from './turn-signals.js';
 import {MeshStandardMaterial,DoubleSide} from 'three';
 import {decodeJzxBody} from './licensed-jzx-decode.js';
 import modelURL from './assets/jzx100-own-guest.glb?url';
@@ -24,11 +26,13 @@ async function loadBody(rig){
  try{body=decodeJzxBody(bytes,all);}
  catch(error){for(const mat of Object.values(all))if(mat!==rig.paint)mat.dispose();throw error;}
  body.visible=false;rig.car.add(body);
- return {body,head,tail};
+ return {body,head,tail,signals:bindJzxSignalLenses(body)};
 }
 function activate(rig,state,enabled){
  for(const piece of state.base)piece.visible=!enabled;
  if(state.asset)state.asset.body.visible=enabled;
+ applyTurnSignals(rig.signalLenses,0);
+ rig.signalLenses=enabled?state.asset.signals:state.signals;
  rig.lamps=enabled?[state.asset.head]:state.lamps;
  rig.tail=enabled?state.asset.tail:state.tail;
 }
@@ -37,7 +41,7 @@ export function selectGuestBody(rig,requested,onStatus=()=>{}){
  if(!s){
    if(!requested){onStatus('studio');return;}
    s={base:[rig.car.getObjectByName('dimensioned-shell'),rig.car.getObjectByName('trim-details')],
-     lamps:rig.lamps,tail:rig.tail,asset:null,task:null,selected:false,status:'studio'};
+     lamps:rig.lamps,tail:rig.tail,signals:rig.signalLenses,asset:null,task:null,selected:false,status:'studio'};
    models.set(rig,s);
  }
  s.selected=requested;s.notify=onStatus;

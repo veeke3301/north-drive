@@ -1,3 +1,4 @@
+import {applyTurnSignals,readTurnSignals} from './turn-signals.js';
 import {driveHeadlightStrength} from './drive-headlights.js';
 import {loadSharedW212} from './licensed-w212-cabin.js';
 import {selectGuestBody} from './licensed-jzx.js';
@@ -262,7 +263,7 @@ export function createView(canvas,options={}){
    let model=modelCache.get(id);
    if(!model){model=makeGarageModel(id);modelCache.set(id,model);}
    if(rig!==model){
-     rig.car.removeFromParent();rig=model;rigID=id;car=rig.car;wheels=rig.wheels;
+     applyTurnSignals(rig.signalLenses,0);rig.car.removeFromParent();rig=model;rigID=id;car=rig.car;wheels=rig.wheels;
      scene.add(car);lastView='';
      if(!cabinCache.has(id))cabinCache.set(id,makeCabin(id));
      cockpit.removeFromParent();cabinRig.driver.update({},0,0,false);cabinRig=cabinCache.get(id);cockpit=cabinRig.cabin;scene.add(cockpit);
@@ -311,7 +312,7 @@ export function createView(canvas,options={}){
    if(car.parent!==showroom.scene)showroom.scene.add(car);
    car.visible=true;car.position.set(0,.006,0);car.rotation.set(0,0,0);
    for(const w of wheels){w.hub.rotation.set(0,0,0);w.tire.rotation.x=0;w.angle=0;}
-   carLights(lights,true);showroom.setLights(lights,rig);
+   applyTurnSignals(rig.signalLenses,0);carLights(lights,true);showroom.setLights(lights,rig);
    reflection.apply(profile,'showroom',car,rig.paint,{room:showroom,car,wheelStyle:rigWheelStyle});
    const garageCam=showroom.cam,portrait=vw/vh<.97;
    garageCam.aspect=vw/vh;
@@ -328,6 +329,8 @@ export function createView(canvas,options={}){
  let rainField=null,windshield=null,glassCabin=null,glassWeather=null,rainMat=null,rainKey=null,lastWeatherFrame=null;
  let wiperMode=normalizeRainWiper(options.wiperMode);
  let driveHeadlights='auto',appliedBeam=0;
+ let turnSignals=0;
+ function setTurnSignals(mask){turnSignals=mask;}
  function setDriveHeadlights(mode){driveHeadlights=mode;}
  const raining=()=>season==='summer'&&summerRain;
  const snowing=()=>season==='winter'&&winterSnow;
@@ -475,7 +478,7 @@ export function createView(canvas,options={}){
    if(garageWasOpen||car.parent!==scene){scene.add(car);garageWasOpen=false;lastView='';}
    garageView=null;
    const beam=appliedBeam=driveHeadlightStrength(menu?'auto':driveHeadlights,lightClock.beam);
-   carLights(beam>0,false,beam);
+   carLights(beam>0,false,beam);applyTurnSignals(rig.signalLenses,menu?0:turnSignals);
    const h=activeRoad(state.s), rise=activeTerrain(state.s,state.offset);
    let [x,y,z]=worldPoint(state.s,state.offset,rise,h);
    const plan=planChunkWindow(state.s,state.v,chunks,mobile,originIndex);
@@ -602,6 +605,7 @@ export function createView(canvas,options={}){
      originIndex,window:lastPlan&&[lastPlan.first,lastPlan.last],vehicle:rigID,wheelStyle:rigWheelStyle,
      cockpit:cockpit.visible&&!garageView&&{vehicle:rigID,driverSide:cabinRig.cfg.side,cluster:cabinRig.cfg.cluster,steeringAngle:cabinRig.rotor.rotation.z,driverHands:cabinRig.driver.read,sharedCabin:rigID==='w212'?cabinState:'studio',...cabinRig.readings},
      garage:garageView&&{...garageView,vehicle:rigID,wheelStyle:rigWheelStyle,paintHex:rig.paint.color.getHex(),dimensions:rig.dimensions,spots:showroom.spots.map(x=>x.intensity)},
+     signals:rig.signalLenses.map(readTurnSignals),
      geometries:gl.info.memory.geometries, drawCalls:gl.info.render.calls,
      triangles:gl.info.render.triangles,clock:{minutes,probeMinute,sunHeight:lightClock.sunHeight,headlights:appliedBeam,automaticHeadlights:lightClock.beam},dusk:{selected:winterDusk,...winterLights.diagnostics(),lantern:winterLanterns.diagnostics()},reflections:reflection.diagnostics(),
      fog:{selected:Boolean(lightClock.climate.dryFog),key:climate(),density:lighting.fog.density},
@@ -616,5 +620,5 @@ export function createView(canvas,options={}){
  setSummerRain(options.summerRain);
  setDryFog(options.dryFog);
  setTimeOfDay(options.timeOfDay);
- return {frame,redrawLastRoadFrame,getDiagnostics,setSettings,setVehicle,setCabinOption,setSeason,setWinterDusk,setWinterSnow,setSummerRain,setDryFog,setWiperMode,setDriveHeadlights,setTimeOfDay,resetWindshield,setLightingSeason:lighting.setSeason};
+ return {frame,redrawLastRoadFrame,getDiagnostics,setSettings,setVehicle,setCabinOption,setSeason,setWinterDusk,setWinterSnow,setSummerRain,setDryFog,setWiperMode,setDriveHeadlights,setTurnSignals,setTimeOfDay,resetWindshield,setLightingSeason:lighting.setSeason};
 }

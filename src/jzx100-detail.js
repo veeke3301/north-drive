@@ -1,3 +1,4 @@
+import {makeSignalLenses,signalLens} from './turn-signals.js';
 import * as T from 'three';
 
 /** Facelift GF-JZX100 Tourer V, built in original geometry from visual references. */
@@ -23,7 +24,7 @@ export function jzx100FasciaDepth(y,u,front){
  return -fade*(.021+.019*(1-smooth((y-.463)/.125)));
 }
 export function jzx100Fascia(c,paint,{facade,facePt,linePath,mesh}){
- const items=[];
+ const items=[],signals=makeSignalLenses(amber);
  const beam=material(0xb6c1ca,.41,.26,0xdbeeff);
  const tail=material(0x942837,.24,.31,0xc11432);
  const add=(p,d,m,s=1,z=.008)=>items.push(facade(c,p,d,m,s,z));
@@ -56,14 +57,15 @@ export function jzx100Fascia(c,paint,{facade,facePt,linePath,mesh}){
   add(lamp,-1,rubber,s);line(close(lamp),-1,reflector,s,.013,.007,.006);
   add([[.342,.705],[.431,.693],[.786,.692],[.838,.735],[.827,.754],[.396,.753]],-1,beam,s,.014);
   for(const x of [.422,.531,.652,.762])line([[x,.697],[x+.013,.724],[x+.007,.749]],-1,reflector,s,.019,.008,.006);
-  add(corner,-1,amber,s,.021);
+  add(corner,-1,signalLens(signals,s),s,.021);
   line([[.824,.728],[.884,.727],[.933,.722],[.956,.714]],-1,reverse,s,.025,.004,.004);
   add([[.655,.461],[.688,.431],[.875,.438],[.942,.459],[.905,.476],[.700,.479]],-1,rubber,s);
-  add([[.680,.462],[.712,.442],[.864,.448],[.921,.462],[.872,.471],[.710,.473]],-1,amber,s,.014);
+  add([[.680,.462],[.712,.442],[.864,.448],[.921,.462],[.872,.471],[.710,.473]],-1,signalLens(signals,s),s,.014);
   const lens=[[.268,.737],[.282,.704],[.653,.704],[.909,.714],[.967,.724],[.959,.755],[.879,.762],[.560,.752],[.294,.756]];
   add(stop,1,rubber,s);add(lens,1,tailLens,s,.015);
   add([[.272,.735],[.655,.730],[.898,.738],[.962,.752],[.877,.764],[.556,.752],[.295,.755]],1,tail,s,.020);
   line([[.279,.703],[.479,.702],[.654,.704],[.912,.716],[.967,.726]],1,reverse,s,.022,.010,.007);
+  line([[.688,.708],[.788,.710],[.901,.717],[.956,.725]],1,signalLens(signals,s),s,.028,.013,.008);
   line([[.654,.694],[.653,.731],[.647,.757]],1,rubber,s,.026,.008,.007);
   for(const x of [.331,.39,.45,.51,.57,.72,.79,.85,.91])line([[x,.731],[x+.006,.753]],1,tailLens,s,.024,.004,.004);
  }
@@ -73,10 +75,10 @@ export function jzx100Fascia(c,paint,{facade,facePt,linePath,mesh}){
   sleeve.rotation.x=Math.PI/2;items.push(sleeve);
   const cap=mesh(new T.CircleGeometry(.025,16),voids,px,y,z+.004);items.push(cap);
  }
- return {items,glow:[beam],tail};
+ return {items,glow:[beam],tail,signals};
 }
 
-export function jzx100PanelDetails(c,paint,{shapeAt,sideAt,zAt,topPoint,shell,linePath,block}){
+export function jzx100PanelDetails(c,paint,{shapeAt,sideAt,zAt,topPoint,shell,linePath,block},signals){
  const parts=[];
  const top=(t,u,dy=.004)=>{const [x,y,z]=topPoint(c,zAt(c,t),u);return [x,y+dy,z];};
  for(const s of [-1,1]){
@@ -91,7 +93,7 @@ export function jzx100PanelDetails(c,paint,{shapeAt,sideAt,zAt,topPoint,shell,li
   parts.push(linePath([[.334,.800],[.387,.750],[.444,.713],[.476,.685],[.49,.674]].map(([t,u])=>top(t,u*s)),.006,.006,rubber));
   // Facelift amber corner wraps onto the front fender, visible in profile.
   const frontCorner=[[-.498,.738],[-.474,.750],[-.459,.738],[-.461,.713],[-.478,.705],[-.497,.709]].map(([t,y])=>side(t,y,.005));
-  parts.push(shell(frontCorner.flat(),[0,1,2,0,2,3,0,3,4,0,4,5],amber,'jzx-amber-fender-wrap'));
+  parts.push(shell(frontCorner.flat(),[0,1,2,0,2,3,0,3,4,0,4,5],signals?signalLens(signals,s):amber,'jzx-amber-fender-wrap'));
   parts.push(linePath(frontCorner.slice(0,3),.007,.005,reflector));
   const tailCorner=[[.464,.759],[.485,.756],[.492,.739],[.478,.720],[.451,.726],[.450,.744]].map(([t,y])=>side(t,y,.004));
   parts.push(shell(tailCorner.flat(),[0,1,2,0,2,3,0,3,4,0,4,5],tailLens,'jzx-tail-wrap'));

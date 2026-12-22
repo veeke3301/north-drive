@@ -1,3 +1,4 @@
+import {makeSignalLenses,signalLens} from './turn-signals.js';
 import * as T from 'three';
 
 /** Original low-poly geometry, visually compared with BMW's 2017 launch photographs. */
@@ -43,7 +44,7 @@ export function f90FasciaDepth(y,u,front){
 }
 
 export function f90Fascia(c,paint,{facade,facePt,linePath,makeRod,mesh}){
- const items=[];
+ const items=[],signals=makeSignalLenses();
  const led=material(0xd1e8ec,.21,.24,0xe7fbff);
  const mainBeam=material(0x536d82,.43,.28,0xdcf1ff);
  const tailRed=material(0x941b29,.32,.32,0xc80d20);
@@ -90,6 +91,7 @@ export function f90Fascia(c,paint,{facade,facePt,linePath,makeRod,mesh}){
      line([[-.92,.48],[-.90,-.27],[-.61,-.94],[.30,-.95],[.81,-.49],[.99,.23]].map(u),-1,led,s,.020,.012,.008);
    }
    line([[.482,.792],[.694,.800],[.878,.812],[.958,.813]],-1,clear,s,.021,.006,.005);
+   line([[.693,.802],[.779,.807],[.876,.814],[.947,.816]],-1,signalLens(signals,s),s,.028,.010,.008);
    add(scoop,-1,opening,s,.009);line(outline(scoop),-1,skirt,s,.012,.016,.010);
    for(let j=0;j<5;j++){
      const y=.401+j*.031,x=.608+j*.015;
@@ -104,6 +106,7 @@ export function f90Fascia(c,paint,{facade,facePt,linePath,makeRod,mesh}){
    }
    line([[.728,.753],[.724,.777],[.714,.802],[.712,.818]],1,dark,s,.024,.006,.006);
    line([[.293,.753],[.476,.750],[.599,.755]],1,reverse,s,.021,.006,.005);
+   line([[.616,.807],[.705,.819],[.824,.827],[.928,.827]],1,signalLens(signals,s),s,.025,.010,.008);
    line([[.923,.487],[.946,.520],[.952,.557]],1,tailRed,s,.014,.011,.008);
 
    // Four circular outlets with short cylindrical sleeves and a dark bore.
@@ -116,7 +119,7 @@ export function f90Fascia(c,paint,{facade,facePt,linePath,makeRod,mesh}){
      line(outline(pts(x,y,.044/.865,.041)),1,satin,s,.023,.009,.009);
    }
  }
- return {items,glow:[mainBeam,led],tail:guide};
+ return {items,glow:[mainBeam,led],tail:guide,signals};
 }
 
 export function f90PanelDetails(c,paint,{shapeAt,sideAt,zAt,topPoint,shell,linePath,block}){

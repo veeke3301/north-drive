@@ -1,3 +1,4 @@
+import {makeSignalLenses,signalLens} from './turn-signals.js';
 import * as T from 'three';
 
 /** Original low-poly reconstruction of the facelift E 63 S, not OEM CAD. */
@@ -24,7 +25,7 @@ export function w212Depth(y,u,front){
 // These continuously projected ribbons avoid the detached dots/black slit
 // of projecting a headlamp onto a single vertical front plane.
 export function w212Fascia(c,paint,{facePt,sideAt,sweptAt,linePath,shell}){
- const items=[], beam=mat('LED guide',0xd1dde0,.26,.23,0xe6f6ff),red=mat('rear light',0x951d2b,.29,.30,0xf02030);
+ const items=[], signals=makeSignalLenses(),beam=mat('LED guide',0xd1dde0,.26,.23,0xe6f6ff),red=mat('rear light',0x951d2b,.29,.30,0xf02030);
  function project(u,y,d,s,layer){
    if(u<=1)return facePt(c,u*s,y,d,layer);
    const r=(u-1)/.56,end=d<0?c.frontZ:c.rearZ;
@@ -94,6 +95,7 @@ export function w212Fascia(c,paint,{facePt,sideAt,sweptAt,linePath,shell}){
    // The facelift has ONE cover on each side, with two distinct eyebrows.
    line([[.505,.754],[.522,.782],[.558,.792],[.643,.795],[.675,.784],[.689,.757]],-1,beam,s,.028,.012,.008);
    line([[.708,.768],[.722,.789],[.758,.799],[.887,.799],[1.006,.782],[1.116,.786],[1.25,.81]],-1,beam,s,.028,.012,.008);
+   line([[.779,.811],[.878,.813],[.963,.805],[1.046,.798],[1.145,.797]],-1,signalLens(signals,s),s,.034,.010,.008);
    skin([[.606,.545],[.692,.575],[.878,.577],[.982,.556],[1.018,.514],[.983,.376],[.924,.336],[.720,.347],[.651,.403]],-1,hole,s);
    // Trim of the A-wing rises up over the corner intakes; black flic crosses each inlet.
    line([[.401,.326],[.492,.353],[.558,.418],[.611,.516],[.665,.557],[.736,.582],[.899,.588],[.974,.568]],-1,alloy,s,.018,.020,.012);
@@ -113,6 +115,7 @@ export function w212Fascia(c,paint,{facePt,sideAt,sweptAt,linePath,shell}){
  for(const s of [-1,1]){
    skin(lens,1,red,s,.008);line(close(lens),1,dark,s,.012,.007,.004);
    line([[.365,.734],[.461,.755],[.838,.764],[1.012,.755],[1.196,.755],[1.357,.767]],1,silver,s,.017,.007,.006);
+   line([[.610,.754],[.770,.758],[.923,.754],[1.053,.750],[1.158,.752]],1,signalLens(signals,s),s,.025,.010,.008);
    line([[.405,.701],[.583,.687],[.893,.682],[1.017,.691],[1.212,.711],[1.37,.734]],1,silver,s,.018,.007,.005);
    line([[.247,.666],[.401,.677],[.525,.681],[.719,.675]],1,alloy,s,.022,.010,.008);
  }
@@ -124,7 +127,7 @@ export function w212Fascia(c,paint,{facePt,sideAt,sweptAt,linePath,shell}){
    line([[.792,.487],[.887,.493],[1.00,.514],[1.12,.522]],1,red,s,.018,.010,.006);
  }
  for(const x of [-.26,0,.26])line([[x,.300],[x,.360],[x,.392]],1,dark,1,.025,.014,.044);
- return {items,glow:[beam],tail:red};
+ return {items,glow:[beam],tail:red,signals};
 }
 export function w212Panels(c,paint,{zAt,sideAt,sweptAt,topPoint,shell,linePath}){
  const parts=[];

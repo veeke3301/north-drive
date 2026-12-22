@@ -616,11 +616,11 @@ export function makeGarageModel(id) {
  const {o,ends}=bodyGeometry(c,paint);
  const greenhouseMesh=id==='w212'?w212Greenhouse(c,paint,{zAt,shapeAt,profileAt,shell,linePath,tint:materials.tint,blackGlass:materials.blackGlass}):id==='priora'?prioraGreenhouse(c,paint,{zAt,shapeAt,shell,linePath,profileAt,tint:materials.tint,blackGlass:materials.blackGlass}):greenhouse(c,paint);
  const details=archesAndSides(c,paint);
- if(id==='priora')details.add(prioraPanelDetails(c,paint,{zAt,sideAt,sweptAt,topPoint,shell,linePath,block}));
+ if(id==='priora')details.add(prioraPanelDetails(c,paint,{zAt,sideAt,sweptAt,topPoint,shell,linePath,block},front.signals));
  if(id==='w212')details.add(w212Panels(c,paint,{zAt,sideAt,sweptAt,topPoint,shell,linePath}));
  if(id==='e34')details.add(e34PanelDetails(c,paint,{shapeAt,sideAt,zAt,topPoint,shell,linePath,block}));
  if(id==='f90')details.add(f90PanelDetails(c,paint,{shapeAt,sideAt,zAt,topPoint,shell,linePath,block}));
- if(id==='jzx100')details.add(jzx100PanelDetails(c,paint,{shapeAt,sideAt,zAt,topPoint,shell,linePath,block}));
+ if(id==='jzx100')details.add(jzx100PanelDetails(c,paint,{shapeAt,sideAt,zAt,topPoint,shell,linePath,block},front.signals));
  const body=pack([o,ends,greenhouseMesh],'dimensioned-shell');
  const shellBounds=new T.Box3().setFromObject(body,true);
  const shellSize=shellBounds.getSize(new T.Vector3());
@@ -638,5 +638,5 @@ export function makeGarageModel(id) {
    rearTrack:Math.abs(roll.wheels[3].hub.position.x-roll.wheels[1].hub.position.x)};
  // Anchor the bonnet view above this body's own nose, behind the front trim.
  const hoodMount=Object.freeze({y:topPoint(c,c.frontZ+.07,0)[1]+.44,z:c.frontZ+.98});
- return {hoodMount,car,wheels:roll.wheels,paint,lamps:front.glow,tail:front.tail,spec,dimensions,reference:id==='w212'?W212_EXT_REFERENCES:id==='priora'?PRIORA_EXT_REFERENCES:id==='e34'?E34_EXT_REFERENCES:id==='f90'?F90_EXT_REFERENCES:id==='jzx100'?JZX100_EXT_REFERENCES:null,lightX:c.width*.36,lightY:.747,lightZ:c.frontZ};
+ return {hoodMount,car,wheels:roll.wheels,paint,lamps:front.glow,tail:front.tail,signalLenses:front.signals?[front.signals]:[],spec,dimensions,reference:id==='w212'?W212_EXT_REFERENCES:id==='priora'?PRIORA_EXT_REFERENCES:id==='e34'?E34_EXT_REFERENCES:id==='f90'?F90_EXT_REFERENCES:id==='jzx100'?JZX100_EXT_REFERENCES:null,lightX:c.width*.36,lightY:.747,lightZ:c.frontZ};
 }

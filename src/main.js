@@ -1,3 +1,4 @@
+import {SIGNAL_KEYS,toggleTurnSignal,turnSignalMask} from './turn-signals.js';
 import {DRIVE_HEADLIGHTS,nextDriveHeadlights} from './drive-headlights.js';
 import './style.css';
 import './fullscreen.css';
@@ -30,6 +31,7 @@ const by=id=>document.getElementById(id);
 const ui=Object.fromEntries(['drive','scene','hud','speed','gear','rpm','distance','trip-time','world-time','surface','tach-fill','menu','pause-menu','unsupported','start','pause','camera','camera-name','headlights','headlight-mode','headlight-status','wipers','wiper-mode','mute','resume','restart','reset-position','exit','retry','touch-wheel','menu-settings','pause-settings','settings-dialog','settings-close','settings-reset','settings-save-status','setting-muted','setting-haptics-row','cabin-alert'].map(id=>[id,by(id)]));
 const audio=createAudio(),held=new Set(),contacts=new Map(),gearShifts=makeShiftQueue();
 const pedals=Array.from(document.querySelectorAll('[data-input]'));
+const turnSignalButtons=[...document.querySelectorAll('[data-turn-signal]')];
 const fields=Array.from(document.querySelectorAll('[data-pref]'));
 const tabs=Array.from(ui['settings-dialog'].querySelectorAll('[role=tab]'));
 const mobile=matchMedia('(pointer:coarse)').matches;
@@ -339,6 +341,7 @@ function show(next){
  drivingClock.reset();
  state=next;ui.drive.dataset.state=state;
  ui.headlights.disabled=state!=='driving';
+ for(const el of turnSignalButtons)el.disabled=state!=='driving';
  ui.menu.hidden=state!=='menu'&&!(state==='settings'&&returnState==='menu');
  ui['pause-menu'].hidden=state!=='paused';
  ui.unsupported.hidden=state!=='unsupported';
@@ -393,6 +396,26 @@ function setDriveHeadlights(mode,announce=false){
 }
 function cycleDriveHeadlights(){
  if(state==='driving')setDriveHeadlights(nextDriveHeadlights(driveHeadlights),true);
+}
+const signalStatus=by('signal-status'),signalText={off:'Поворотники выключены',left:'Левый поворотник включён',
+ right:'Правый поворотник включён',hazard:'Аварийная сигнализация включена'};
+let signalMode='off',signalSince=0,signalPhase=-1;
+function refreshTurnSignals(){
+ const mask=turnSignalMask(signalMode,elapsed-signalSince);
+ if(mask===signalPhase)return;
+ signalPhase=mask;
+ for(const el of turnSignalButtons)el.dataset.lit=String(el.dataset.turnSignal==='left'?Boolean(mask&1):
+   el.dataset.turnSignal==='right'?Boolean(mask&2):mask===3);
+ view?.setTurnSignals(mask);
+}
+function setTripSignal(mode,announce=false){
+ signalMode=mode;signalSince=elapsed;
+ for(const el of turnSignalButtons)el.setAttribute('aria-pressed',String(mode===el.dataset.turnSignal));
+ signalStatus.textContent=announce?signalText[mode]:'';
+ refreshTurnSignals();
+}
+function chooseTripSignal(mode){
+ if(state==='driving')setTripSignal(toggleTurnSignal(signalMode,mode),true);
 }
 const canWipe=()=>summerRain||winterSnow;
 function syncWiperControls(){
@@ -462,7 +485,7 @@ routeSelect.addEventListener('change',()=>{
 });
 function begin(){
  engine=false;lights=false;syncGarage();car=createCar(garage.vehicle);car.surface=routeRoad(0).surface;uiLast=-1;
- setDriveHeadlights('auto');view?.resetWindshield();skyClock.beginTrip();
+ setTripSignal('off');setDriveHeadlights('auto');view?.resetWindshield();skyClock.beginTrip();
  audio.unlock();show('driving');
  if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
  drawHud();
@@ -572,6 +595,7 @@ ui['reset-position'].addEventListener('click',()=>{resetCar(car,routeRoad(car.s)
 ui.camera.addEventListener('click',toggleCamera);
 ui.wipers.addEventListener('click',cycleWipers);
 ui.headlights.addEventListener('click',cycleDriveHeadlights);
+for(const el of turnSignalButtons)el.addEventListener('click',()=>chooseTripSignal(el.dataset.turnSignal));
 ui.mute.addEventListener('click',toggleMute);
 ui.retry.addEventListener('click',()=>location.reload());
 const statsPanel=bindTripStatsPanel({dialog:by('stats-dialog'),trigger:by('menu-stats'),closeButton:by('stats-close'),
@@ -589,6 +613,9 @@ window.addEventListener('keydown',e=>{
  if(state==='settings'){if(e.key==='Escape'&&typeof settings.showModal!=='function')closeSettings();return;}
  if(state==='garage'){if(e.key==='Escape'){e.preventDefault();exitGarage();}return;}
  if(state==='menu')return;
+ if(state==='driving'&&!e.shiftKey&&!e.isComposing&&Object.hasOwn(SIGNAL_KEYS,e.code)){
+   e.preventDefault();if(!e.repeat)chooseTripSignal(SIGNAL_KEYS[e.code]);return;
+ }
  if((keys[e.code]&&state==='driving')||(state==='driving'&&(e.code==='KeyL'||(e.code==='KeyE'&&canWipe())))||['Escape','KeyC','KeyM','KeyR','KeyH'].includes(e.code)){
    e.preventDefault();
    if(keys[e.code]&&state==='driving'){if(pressDrivingKey(held,e))audio.unlock();return;}
@@ -667,6 +694,7 @@ function loop(now){
    }
    tripStats.checkpoint(now);
    skyClock.advance(drivingClock.delta(now,!document.hidden));
+   refreshTurnSignals();
    if(elapsed-uiLast>.050){drawHud();uiLast=elapsed;}
    if(elapsed-audioLast>.035){audio.update(car,a,camera==='cockpit',summerRain?RAIN_LEVEL:0);audioLast=elapsed;}
  }

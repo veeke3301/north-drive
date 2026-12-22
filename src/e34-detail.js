@@ -1,3 +1,4 @@
+import {makeSignalLenses,signalLens} from './turn-signals.js';
 import * as T from 'three';
 
 const TAU=Math.PI*2;
@@ -54,7 +55,7 @@ function roundLamp(c,side,center,ry,rx,k,api){
 }
 
 export function e34Fascia(c,paint,api){
- const {facePt,facade,linePath,makeRod,mesh}=api,items=[];
+ const {facePt,facade,linePath,makeRod,mesh}=api,items=[],signals=makeSignalLenses(amber);
  const q=(x,y,dir,layer=.016)=>facePt(c,x,y,dir,layer);
  const line=(shape,dir,layer,mat,w=.007,h=.007)=>linePath(shape.map(([x,y])=>q(x,y,dir,layer)),w,h,mat);
  for(const side of [-1,1]){
@@ -69,7 +70,7 @@ export function e34Fascia(c,paint,api){
    }
    items.push(...roundLamp(c,side,.771,.061,.092,0,api),...roundLamp(c,side,.533,.061,.092,1,api));
    const marker=[[.867,.695],[.944,.698],[.983,.717],[.984,.792],[.951,.811],[.886,.821]];
-   items.push(facade(c,marker,-1,amber,side,.024));
+   items.push(facade(c,marker,-1,signalLens(signals,side),side,.024));
    // Narrow upright pre-wide-grille kidneys, physically inlaid chrome perimeter.
    const kidney=[[.018,.710],[.041,.690],[.167,.690],[.203,.711],[.208,.792],[.181,.816],[.040,.819],[.016,.803]];
    const ctr=[.112,.753],inset=kidney.map(([x,y])=>[ctr[0]+(x-ctr[0])*.842,ctr[1]+(y-ctr[1])*.831]);
@@ -91,7 +92,7 @@ export function e34Fascia(c,paint,api){
    // Red center/trailing cells under the upper amber/clear band and a black separator.
    items.push(facade(c,[[.317,.669],[.941,.680],[.968,.700],[.972,.756],[.314,.751]],1,red,side,.017),
      facade(c,[[.335,.688],[.934,.695],[.942,.721],[.333,.719]],1,redLight,side,.022),
-     facade(c,[[.649,.767],[.972,.777],[.964,.815],[.656,.812]],1,amber,side,.022),
+     facade(c,[[.649,.767],[.972,.777],[.964,.815],[.656,.812]],1,signalLens(signals,side),side,.022),
      facade(c,[[.324,.762],[.623,.769],[.628,.809],[.324,.808]],1,clear,side,.022));
    for(const y of [.689,.735,.758]){
      items.push(line([[.318*side,y],[.963*side,y+.006]],1,.030,trimTip,.0031,.006));
@@ -121,7 +122,7 @@ export function e34Fascia(c,paint,api){
    elbow.rotation.x=Math.PI*.5;items.push(elbow);
    const inner=mesh(new T.CircleGeometry(.022,20),grille,x,.333,tailZ+.008);items.push(inner);
  }
- return {items,glow:[lensLow,lensHigh,fog],tail:red};
+ return {items,glow:[lensLow,lensHigh,fog],tail:red,signals};
 }
 
 export function e34PanelDetails(c,paint,{shapeAt,sideAt,zAt,topPoint,shell,linePath,block}){
