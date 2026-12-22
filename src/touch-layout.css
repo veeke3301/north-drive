@@ -1,0 +1,31 @@
+#touch-layout{border-top:1px solid #c7d8e526;padding:9px 0;font-size:13px}
+#touch-layout summary{cursor:pointer;min-height:44px;padding:12px 0;font-weight:720}
+#touch-layout p{color:#bdcddd;font-size:12px;line-height:1.4;margin:4px 0 6px}
+#touch-layout select{min-height:44px;max-width:60%}
+#touch-layout #layout-summary{color:#f5c8ad}
+#layout-reset{min-height:44px;margin-top:8px}
+#touch-controls :is(.steer,.pedals){align-items:flex-end}
+#touch-controls .pedal[data-layout-size]{
+ --touch-pedal-w:max(44px,min(var(--touch-slot),calc(clamp(44px,9vw,67px)*var(--individual-scale))));
+ --touch-pedal-h:max(44px,calc(clamp(54px,11vw,78px)*var(--individual-scale)));
+}
+#instruments{--touch-pedal-h:max(44px,calc(clamp(54px,11vw,78px)*var(--layout-max-scale,var(--touch-scale,1))))}
+/* Mirror the signal row with the instruments, including tall portrait. */
+@media(pointer:coarse),(hover:none){
+ #drive[data-swap-sides=true] #signal-controls{left:0;right:auto}
+}
+@media(min-width:455px) and (max-height:345px) and (pointer:coarse),(min-width:455px) and (max-height:345px) and (hover:none){
+ #drive[data-swap-sides=true] #signal-controls{left:calc(100% + 8px);right:auto}
+}
+#layout-preview{display:flex;align-items:flex-end;justify-content:center;gap:6px;padding:8px 4px 12px;border-radius:10px;background:#0d1926}
+#layout-preview button{min-width:44px;min-height:44px;width:calc(58px*var(--sample-scale));height:calc(52px*var(--sample-scale));padding:2px;box-shadow:none;background:rgb(88 113 134 / var(--sample-opacity));font-size:11px}
+#layout-preview [aria-pressed=true]{color:#fff3e4;border:2px solid #ffc69c;background:rgb(123 84 60 / var(--sample-opacity))}
+@media(orientation:landscape) and (min-width:455px) and (max-height:430px) and (pointer:coarse){
+ #drive #signal-controls{left:auto;right:calc(100% + 8px);bottom:0}
+ #drive[data-swap-sides=true] #signal-controls{right:auto;left:calc(100% + 8px)}
+}
+@media(orientation:landscape) and (max-height:310px) and (pointer:coarse){
+ #drive[data-transmission=manual][data-touch-mode=wheel][data-state=driving] #instruments{
+  bottom:calc(var(--touch-edge-bottom) + max(var(--touch-wheel-size),var(--touch-pedal-h)) + 8px)
+ }
+}

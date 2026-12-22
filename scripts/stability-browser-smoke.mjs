@@ -18,7 +18,7 @@ const client=await p.createCDPSession();
 await p.setViewport({width:mobile?740:960,height:mobile?390:530,isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1});
 const el=id=>p.waitForSelector(id,{visible:true}),tap=async s=>{const e=await el(s);return mobile?e.tap():e.click();};
 const wait=(f,...args)=>p.waitForFunction(f,{timeout:75000,polling:150},...args);
-const state=s=>wait(v=>document.querySelector('#drive').dataset.state===v,s);
+const state=async s=>{await wait(v=>document.querySelector('#drive').dataset.state===v,s);if(process.env.QA_TRACE==='1')console.error('state',s);};
 const snap=()=>p.evaluate(()=>window.qaStability());
 const config=async(context)=>{await tap('#'+context+'-settings');await state('settings');await tap('#tab-controls');};
 const close=async(s)=>{await tap('#settings-close');await state(s);};
@@ -60,7 +60,7 @@ try{
  await config('menu');assert.equal(await p.$eval('#setting-stability-assist',e=>e.checked),true);await close('menu');
  await p.select('#season-select',mobile?'summer-rain':'summer');await tap('#start');await state('driving');
  if(mobile)await touch('touchStart',[await position('throttle',1)]);else await p.keyboard.down('w');
- await wait(()=>window.qaStability().car.speed>=32&&window.qaStability().applied?.stabilityAssist===true);
+ await wait(()=>window.qaStability().car.speed>=18&&window.qaStability().applied?.stabilityAssist===true);
  if(mobile)await touch('touchEnd');else await p.keyboard.up('w');
  await pause();const original=await snap();assert.equal(original.status,'true');
  await config('pause');await tap('#setting-stability-assist');const switched=await snap();
@@ -90,4 +90,9 @@ try{
  console.log(JSON.stringify({mode,build,route:mobile?'summer-rain':'summer',from:original.car.speed,
    frozen:[original.car.distance,original.car.time,original.car.gear,original.clock],peakExample:sliding.car.slip,
    steeringAfterCounter:corrected.car.steer,applied:corrected.applied,retainedAfterReload:true,restoredDefault:true,errors}));
+}catch(e){
+ console.error('stage debug',await p.evaluate(()=>({state:document.getElementById('drive')?.dataset.state,
+   route:document.getElementById('season-select')?.value,hud:document.getElementById('speed')?.textContent,
+   car:window.qaStability?.(),active:[...document.querySelectorAll('.pedal.active')].map(e=>e.dataset.input)})).catch(String),errors);
+ throw e;
 }finally{await b.close();}

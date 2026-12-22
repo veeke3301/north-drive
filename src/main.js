@@ -1,6 +1,8 @@
 import {SIGNAL_KEYS,toggleTurnSignal,turnSignalMask} from './turn-signals.js';
 import {DRIVE_HEADLIGHTS,nextDriveHeadlights} from './drive-headlights.js';
+import {bindTouchLayout} from './touch-layout.js';
 import './style.css';
+import './touch-layout.css';
 import './fullscreen.css';
 import {initFullscreen} from './fullscreen.js';
 import {bindDriveInterruptions,pressDrivingKey} from './drive-interruptions.js';
@@ -43,6 +45,9 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)tripStats.f
 const getSetting=(k,fb)=>{try{return store()?.getItem('north-drive.'+k)??fb;}catch{return fb;}};
 const saveSetting=(k,v)=>{try{store()?.setItem('north-drive.'+k,v);}catch{ /* storage may be disabled */ }};
 let prefs=readPreferences(store());
+const touchLayout=bindTouchLayout({by,pedals,read:()=>prefs,write:layout=>{
+ prefs=normalizePreferences({...prefs,touchLayout:layout});touchLayout.apply();persistPreferences();
+}});
 let garage=readGarage(store());
 let toyotaBody=getSetting('jzx100Body','studio')==='guest'?'guest':'studio';
 let car=createCar(garage.vehicle),state='menu',returnState='menu',settingsTrigger=null;
@@ -308,6 +313,7 @@ function applyPreferences(){
  ui.drive.dataset.quality=prefs.quality;
  ui.drive.dataset.qualityProfile=qualityProfile(prefs.quality,mobile).key;
  ui.drive.dataset.touchMode=prefs.touchMode;
+ touchLayout.apply();
  ui.drive.style.setProperty('--touch-scale',String(prefs.touchSize/100));
  ui.drive.style.setProperty('--touch-glass-alpha',String(prefs.touchOpacity/100));
  const manual=prefs.transmission==='manual';
