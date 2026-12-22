@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {climateProfile} from './scene-lighting.js';
+import {MANUAL_PROBE_LIMIT} from './time-of-day.js';
 
 const clamp=(v)=>Math.max(0,Math.min(1,v));
 const smooth=(v)=>{v=clamp(v);return v*v*(3-2*v);};
@@ -12,8 +13,8 @@ export function reflectionProfile(key,mobile){
 // Linear HDR approximation of distant road light, using the same atmosphere
 // palette and astronomical direction seen in the game. It is not a capture of
 // nearby trees and does not claim mirror-accurate local silhouettes.
-export function makeSkyRadiance(season){
- const c=climateProfile(season),warm=new T.Color(c.glow),top=new T.Color(c.top),edge=new T.Color(c.horizon),
+export function makeSkyRadiance(season,profile){
+ const c=profile??climateProfile(season),warm=new T.Color(c.glow),top=new T.Color(c.top),edge=new T.Color(c.horizon),
    cloud=new T.Color(c.cloud),earth=new T.Color(c.earth??(season==='winter'?0x82919b:0x5d633e));
  const sun=new T.Vector3(c.sunX,c.sunY,c.sunZ).normalize(),work=new T.Color(),cover=new T.Color();
  return (x,y,z,out=new T.Color())=>{
@@ -32,8 +33,8 @@ export function makeSkyRadiance(season){
    return out;
  };
 }
-function skyTexture(season,size){
- const w=size*4,h=size*2,sample=makeSkyRadiance(season),rgb=new T.Color();
+function skyTexture(season,size,profile){
+ const w=size*4,h=size*2,sample=makeSkyRadiance(season,profile),rgb=new T.Color();
  const data=new Uint16Array(w*h*4);
  for(let j=0;j<h;j++){
    const latitude=((j+.5)/h-.5)*Math.PI,y=Math.sin(latitude),spread=Math.cos(latitude);
@@ -62,13 +63,13 @@ export function createReflections(renderer,mobile){
  const targets=new Map(),failed=new Set();
  const roomEye=new T.Vector3(0,.82,0);
  let source='direct',samples=0,materials=0,identity=null;
- function apply(profile,key,subject,clearPaint,{room,car,wheelStyle}={}){
+ function apply(profile,key,subject,clearPaint,{room,car,wheelStyle,environmentClimate}={}){
    const {enabled,size,strength}=reflectionProfile(profile.key,mobile);
    // No extra capture on ordinary frames, quality changes or re-entry.
    if(identity?.subject===subject&&identity.key===key&&identity.quality===profile.key&&
       identity.children===subject.children.length&&identity.wheelStyle===wheelStyle)return;
    identity={subject,key,quality:profile.key,children:subject.children.length,wheelStyle};
-   const map=enabled&&renderer.extensions.has('EXT_color_buffer_float')?probe(key,size,room,car):null;
+   const map=enabled&&renderer.extensions.has('EXT_color_buffer_float')?probe(key,size,room,car,environmentClimate):null;
    source=map?key:'direct';materials=0;
    const applied=new Set();
    subject.traverse(object=>{
@@ -84,8 +85,24 @@ export function createReflections(renderer,mobile){
      materials++;
    });
  }
- function probe(key,size,room,car){
-   if(targets.has(key))return targets.get(key).texture;
+ const manualKey=key=>key.startsWith('clock:');
+ function boundManual(){
+   const keys=[...targets.keys()].filter(manualKey);
+   for(let i=0;i<keys.length-MANUAL_PROBE_LIMIT;i++){
+     targets.get(keys[i]).dispose();targets.delete(keys[i]);
+   }
+ }
+ function dropManual(){
+   for(const key of targets.keys())if(manualKey(key)){targets.get(key).dispose();targets.delete(key);}
+   for(const key of failed)if(manualKey(key))failed.delete(key);
+   if(identity&&manualKey(identity.key)){identity=null;source='direct';}
+ }
+ function probe(key,size,room,car,environmentClimate){
+   if(targets.has(key)){
+     const target=targets.get(key);
+     if(manualKey(key)){targets.delete(key);targets.set(key,target);}
+     return target.texture;
+   }
    if(failed.has(key))return null;
    let generator,sky;
    const target=renderer.getRenderTarget(),shadows=renderer.shadowMap.enabled;
@@ -99,9 +116,10 @@ export function createReflections(renderer,mobile){
        renderer.shadowMap.enabled=false;
        if(car)car.visible=false;
        for(const spot of room.spots)spot.intensity=0;
-     }else sky=skyTexture(key,size);
+     }else sky=skyTexture(key,size,environmentClimate);
      const result=room?generator.fromScene(room.scene,.015,.1,27,{size,position:roomEye}):generator.fromEquirectangular(sky);
      targets.set(key,result);samples++;
+     if(manualKey(key))boundManual();
      return result.texture;
    }catch{
      failed.add(key);return null;
@@ -123,5 +141,5 @@ export function createReflections(renderer,mobile){
    targets.clear();failed.clear();identity=null;source='direct';
  }
  function diagnostics(){return {source,captures:samples,probes:targets.size,materials};}
- return {apply,reset,diagnostics};
+ return {apply,reset,dropManual,diagnostics};
 }

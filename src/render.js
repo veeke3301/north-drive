@@ -19,7 +19,8 @@ import {createRainField} from './rain-field.js';
 import {makeWindshield} from './windshield-film.js';
 import {makeWetAsphalt} from './wet-asphalt.js';
 import {normalizeSeason,roadForSeason,terrainForSeason} from './season.js';
-import {createSceneLighting,createRoadSurface} from './scene-lighting.js';
+import {createSceneLighting,createRoadSurface,climateProfile} from './scene-lighting.js';
+import {normalizeMinutes,reflectionMinute,resolveTimeOfDay} from './time-of-day.js';
 import {createWinterLowBeams,duskLightingKey} from './winter-dusk.js';
 import {createWinterLanterns} from './winter-lanterns.js';
 import {addScenery} from './scenery.js';
@@ -288,13 +289,13 @@ export function createView(canvas,options={}){
      if(cabinChoice==='peter')reportCabin('fallback');
    }).finally(()=>{cabinTask=null;});
  }
- function carLights(lights,garage,dusk=false){
+ function carLights(lights,garage,beam=0){
    for(const mat of rig.lamps){
       if(!headRest.has(mat))headRest.set(mat,mat.emissiveIntensity);
-      mat.emissiveIntensity=garage?(lights?3.7:.062):dusk?1.48:headRest.get(mat);
+      mat.emissiveIntensity=garage?(lights?3.7:.062):(1-beam)*headRest.get(mat)+beam*1.48;
    }
    if(!tailRest.has(rig.tail))tailRest.set(rig.tail,rig.tail.emissiveIntensity);
-   rig.tail.emissiveIntensity=garage?(lights?.96:.045):dusk?.66:tailRest.get(rig.tail);
+   rig.tail.emissiveIntensity=garage?(lights?.96:.045):(1-beam)*tailRest.get(rig.tail)+beam*.66;
  }
  function garageFrame({yaw,pitch,zoom,lights}){
    garageView={yaw,pitch,zoom,lights};
@@ -321,11 +322,30 @@ export function createView(canvas,options={}){
  const raining=()=>season==='summer'&&summerRain;
  const snowing=()=>season==='winter'&&winterSnow;
  const climate=()=>raining()?RAIN_ROUTE:duskLightingKey(season,winterDusk||winterSnow);
+ let minutes=null,probeMinute=null,lightClock=resolveClock(null),roadProbe={key:climate()};
+ function resolveClock(at){
+   const key=climate(),base=climateProfile(key),day=climateProfile(key===RAIN_ROUTE?key:season);
+   return resolveTimeOfDay({minutes:at,base,day,season,defaultBeam:season==='winter'&&(winterDusk||winterSnow)});
+ }
+ function refreshLighting(){
+   lightClock=resolveClock(minutes);
+   lighting.setClimate(lightClock.climate,minutes!==null);
+   const environmentKey=probeMinute===null?climate():'clock:'+climate()+':'+probeMinute;
+   if(roadProbe.key!==environmentKey)roadProbe={key:environmentKey,
+     environmentClimate:probeMinute===null?undefined:resolveClock(probeMinute).climate};
+ }
+ function setTimeOfDay(next,{commit=true}={}){
+   const at=normalizeMinutes(next),previous=minutes,anchor=probeMinute;
+   minutes=at;
+   if(at===null){probeMinute=null;if(previous!==null)reflection.dropManual();}
+   else if(commit)probeMinute=reflectionMinute(at);
+   if(minutes!==previous||probeMinute!==anchor)refreshLighting();
+ }
  function refreshWeather(){
    const kind=raining()?'rain':snowing()?'snow':null;
    if(kind!==glassWeather){resetWindshield();glassWeather=kind;}
    if(!raining())clearRain();
-   applySnowProfile();lighting.setSeason(climate());
+   applySnowProfile();refreshLighting();
  }
  function resetWindshield(){
    windshield?.dispose();windshield=glassCabin=null;lastWeatherFrame=null;
@@ -379,7 +399,7 @@ export function createView(canvas,options={}){
  function setWinterDusk(on){
    const next=Boolean(on);
    if(winterDusk===next)return;
-   winterDusk=next;lighting.setSeason(climate());
+   winterDusk=next;refreshLighting();
  }
  function setWinterSnow(on){
    const next=Boolean(on);
@@ -435,8 +455,8 @@ export function createView(canvas,options={}){
    }
    if(garageWasOpen||car.parent!==scene){scene.add(car);garageWasOpen=false;lastView='';}
    garageView=null;
-   const night=season==='winter'&&(winterDusk||winterSnow);
-   carLights(night,false,night);
+   const beam=lightClock.beam;
+   carLights(beam>0,false,beam);
    const h=activeRoad(state.s), rise=activeTerrain(state.s,state.offset);
    let [x,y,z]=worldPoint(state.s,state.offset,rise,h);
    const plan=planChunkWindow(state.s,state.v,chunks,mobile,originIndex);
@@ -464,8 +484,8 @@ export function createView(canvas,options={}){
    rover.set(x,y+.012,z);
    car.position.copy(rover);car.rotation.set(h.grade*.48,yaw,state.roll,'YXZ');
    cockpit.position.copy(car.position);cockpit.rotation.copy(car.rotation);
-   winterLights.update({enabled:night,anchor:rover,rotation:car.quaternion,heading,grade:h.grade,vehicle:rigID});
-   winterLanterns.update({enabled:season==='winter'&&winterDusk&&!winterSnow,position:rover,chunks});
+   winterLights.update({enabled:beam>.02,strength:beam,anchor:rover,rotation:car.quaternion,heading,grade:h.grade,vehicle:rigID});
+   winterLanterns.update({enabled:season==='winter'&&winterDusk&&!winterSnow&&beam>.18,position:rover,chunks});
    car.visible=view!=='cockpit'||menu;cockpit.visible=!car.visible;
    if(!cockpit.visible)cabinRig.driver.update(state,0,dt,false);
    for(const w of wheels){
@@ -530,8 +550,8 @@ export function createView(canvas,options={}){
    if(dt>0&&dt<.2){frames++;total+=dt;}
    if(frames>=105){if(profile.adaptive&&total/frames>.025&&quality>.59){quality=Math.max(.56,quality*.81);resize();}frames=0;total=0;}
    if(season==='summer')setRoadsideWaterTime(elapsed,reduced);
-   if(cockpit.visible)reflection.apply(profile,climate(),cockpit,cabinRig.paint);
-   else reflection.apply(profile,climate(),car,rig.paint,{wheelStyle:rigWheelStyle});
+   if(cockpit.visible)reflection.apply(profile,roadProbe.key,cockpit,cabinRig.paint,roadProbe);
+   else reflection.apply(profile,roadProbe.key,car,rig.paint,{...roadProbe,wheelStyle:rigWheelStyle});
    if(raining()){
      if(!rainField){rainField=createRainField(mobile);scene.add(rainField.mesh);}
      rainField.update(rover,heading,elapsed,profile.key,reduced);
@@ -556,7 +576,7 @@ export function createView(canvas,options={}){
      cockpit:cockpit.visible&&!garageView&&{vehicle:rigID,driverSide:cabinRig.cfg.side,cluster:cabinRig.cfg.cluster,steeringAngle:cabinRig.rotor.rotation.z,driverHands:cabinRig.driver.read,sharedCabin:rigID==='w212'?cabinState:'studio',...cabinRig.readings},
      garage:garageView&&{...garageView,vehicle:rigID,wheelStyle:rigWheelStyle,paintHex:rig.paint.color.getHex(),dimensions:rig.dimensions,spots:showroom.spots.map(x=>x.intensity)},
      geometries:gl.info.memory.geometries, drawCalls:gl.info.render.calls,
-     triangles:gl.info.render.triangles,dusk:{selected:winterDusk,...winterLights.diagnostics(),lantern:winterLanterns.diagnostics()},reflections:reflection.diagnostics(),
+     triangles:gl.info.render.triangles,clock:{minutes,probeMinute,sunHeight:lightClock.sunHeight,headlights:lightClock.beam},dusk:{selected:winterDusk,...winterLights.diagnostics(),lantern:winterLanterns.diagnostics()},reflections:reflection.diagnostics(),
      rain:{selected:raining(),streaks:rainField?.mesh.visible?rainField.count():0,pavement:rainMat?.coat?'reflected':rainMat?'damp':'dry',
        glass:raining()&&windshield?.mesh.visible?windshield.reads():null,wipers:wiperMode},
      snowfall:{selected:snowing(),points:snowMesh.visible?snowGeo.drawRange.count:0,
@@ -566,5 +586,6 @@ export function createView(canvas,options={}){
  setWinterDusk(options.winterDusk);
  setWinterSnow(options.winterSnow);
  setSummerRain(options.summerRain);
- return {frame,getDiagnostics,setSettings,setVehicle,setCabinOption,setSeason,setWinterDusk,setWinterSnow,setSummerRain,setWiperMode,resetWindshield,setLightingSeason:lighting.setSeason};
+ setTimeOfDay(options.timeOfDay);
+ return {frame,getDiagnostics,setSettings,setVehicle,setCabinOption,setSeason,setWinterDusk,setWinterSnow,setSummerRain,setWiperMode,setTimeOfDay,resetWindshield,setLightingSeason:lighting.setSeason};
 }

@@ -136,6 +136,8 @@
         <option value="auto">Авто</option><option value="low">Экономия</option><option value="balanced">Баланс</option><option value="high">Высокое</option>
        </select></label>
        <label class="setting-row toggle-row" for="setting-reduced-motion"><span><strong>Меньше движения</strong><small>Убирает раскачивание салона и движение камеры в меню.</small></span><input id="setting-reduced-motion" type="checkbox" data-pref="reducedMotion" /></label>
+       <label class="setting-row toggle-row" for="setting-custom-time"><span><strong>Своё время суток</strong><small>Без переключателя действует время выбранного маршрута.</small></span><input id="setting-custom-time" type="checkbox" /></label>
+       <label id="time-of-day-range" class="setting-row range-row" for="setting-time-of-day" hidden><span><strong>Время суток</strong><small>Фары включаются в темноте. Время само не меняется.</small></span><span class="range-control"><input id="setting-time-of-day" type="range" min="0" max="1439" step="1" value="720" disabled /><output id="out-time-of-day" for="setting-time-of-day">12:00</output></span></label>
       </section>
       <section id="panel-audio" role="tabpanel" aria-labelledby="tab-audio" tabindex="0" hidden>
        <label class="setting-row toggle-row" for="setting-muted"><span><strong>Без звука</strong><small>Отключает весь звук игры, не сбрасывая громкость.</small></span><input id="setting-muted" type="checkbox" /></label>

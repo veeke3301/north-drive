@@ -5,6 +5,7 @@ import {bindDriveInterruptions,pressDrivingKey} from './drive-interruptions.js';
 import {bindWebGLRecovery,restoreGraphicsState} from './webgl-recovery.js';
 import {createView} from './render.js';
 import {VIEW_LABELS,normalizeCameraView,nextCameraView} from './hood-camera.js';
+import {bindTimeOfDay} from './time-of-day-control.js';
 import {DUSK_ROUTE,readWinterDusk,writeWinterDusk} from './winter-dusk.js';
 import {SNOW_ROUTE,readWinterSnow,writeWinterSnow} from './winter-snow.js';
 import {RAIN_ROUTE,RAIN_LEVEL,RAIN_WIPER_LABELS,RAIN_WIPER_SHORT,nextRainWiper,normalizeRainWiper,readSummerRain,writeSummerRain} from './summer-rain.js';
@@ -305,6 +306,12 @@ let summerRain=season==='summer'&&readSummerRain(store());
 let routeRoad=roadForWetMode(season,summerRain);
 let wiperMode=normalizeRainWiper(getSetting('wiperMode','auto'));
 const selectedRoute=()=>winterSnow?SNOW_ROUTE:winterDusk?DUSK_ROUTE:summerRain?RAIN_ROUTE:season;
+const skyClock=bindTimeOfDay({
+ checkbox:by('setting-custom-time'),slider:by('setting-time-of-day'),label:by('out-time-of-day'),
+ range:by('time-of-day-range'),storage:store,route:selectedRoute,
+ onChange:(time,opts)=>view?.setTimeOfDay(time,opts),
+ onSave:saved=>{ui['settings-save-status'].textContent=saved?'Изменения сохраняются на этом устройстве.':'Браузер не разрешил сохранить время после закрытия игры.';},
+});
 const canWipe=()=>summerRain||winterSnow;
 function syncWiperControls(){
  const shown=canWipe();ui.wipers.hidden=!shown;ui.drive.dataset.wipers=shown?wiperMode:'off';
@@ -333,7 +340,7 @@ function syncRoute(){
    'Снег ложится на стекло в сумерках. Дворники: кнопка рядом с камерой или E.':
    winterDusk?'Синие сумерки в тайге, снег в свете фар.':summerRain?
    'Мокрая дорога, дождь и рабочие дворники. Режим щёток: кнопка рядом с камерой или E.':season==='winter'?winterDescription:map.description;
- view?.setSeason(season);view?.setWinterDusk(winterDusk);view?.setWinterSnow(winterSnow);view?.setSummerRain(summerRain);syncWiperControls();
+ view?.setSeason(season);view?.setWinterDusk(winterDusk);view?.setWinterSnow(winterSnow);view?.setSummerRain(summerRain);syncWiperControls();skyClock.refresh();
 }
 routeSelect.addEventListener('change',()=>{
  if(state!=='menu'){routeSelect.value=selectedRoute();return;}
@@ -388,6 +395,7 @@ function openSettings(trigger){
  show('settings');settings.querySelector('[aria-selected=true]').focus({preventScroll:true});
 }
 function finishSettings(){
+ skyClock.commit();
  if(state==='settings')show(returnState);
  settingsTrigger?.focus({preventScroll:true});settingsTrigger=null;
 }
@@ -402,7 +410,7 @@ ui['settings-close'].addEventListener('click',closeSettings);
 ui['menu-settings'].addEventListener('click',e=>openSettings(e.currentTarget));
 ui['pause-settings'].addEventListener('click',e=>openSettings(e.currentTarget));
 ui['settings-reset'].addEventListener('click',()=>{
- release();prefs={...DEFAULT_PREFERENCES};applyPreferences();setMute(false);persistPreferences();
+ release();prefs={...DEFAULT_PREFERENCES};applyPreferences();setMute(false);skyClock.reset();persistPreferences();
 });
 ui['setting-muted'].addEventListener('change',e=>setMute(e.currentTarget.checked));
 for(const f of fields)f.addEventListener('input',()=>{
@@ -505,7 +513,7 @@ function loop(now){
 }
 syncView();applyPreferences();syncGarage();syncOrbit();car.surface=routeRoad(0).surface;syncRoute();drawHud();initPwa();initFullscreen();
 try {
- view=createView(ui.scene,{...prefs,season,winterDusk,winterSnow,summerRain,wiperMode});
+ view=createView(ui.scene,{...prefs,season,winterDusk,winterSnow,summerRain,wiperMode,timeOfDay:skyClock.minutes()});
  bindWebGLRecovery(ui.scene,{suspend:suspendGraphics,restore:resumeGraphics});
  syncGarage();frameId=requestAnimationFrame(loop);
 }

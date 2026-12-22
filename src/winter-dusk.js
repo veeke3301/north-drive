@@ -29,7 +29,7 @@ export function createWinterLowBeams(scene,mobile){
    scene.add(light,light.target);return light;
  });
  let active=false;
- function update({enabled,anchor,rotation,heading,grade=0,vehicle='e34'}){
+ function update({enabled,anchor,rotation,heading,grade=0,vehicle='e34',strength=1}){
    if(active!==Boolean(enabled)){
      active=Boolean(enabled);for(const lamp of lamps)lamp.visible=active;
    }
@@ -39,6 +39,7 @@ export function createWinterLowBeams(scene,mobile){
    const gradeRise=Math.max(-.085,Math.min(.085,Number(grade)||0))*ahead;
    for(let i=0;i<lamps.length;i++){
      const lamp=lamps[i],side=mount[i];
+     lamp.intensity=profile.intensity*Math.max(0,Math.min(1,strength));
      lamp.position.set(side*spec.width*.316,.665,spec.frontZ+.16).applyQuaternion(rotation).add(anchor);
      lamp.target.position.copy(lamp.position).addScaledVector(heading,ahead)
        .addScaledVector(right,.19-side*.085);

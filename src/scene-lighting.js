@@ -80,10 +80,11 @@ export function createSceneLighting(scene,mobile){
  shadow.camera.top=29;shadow.camera.bottom=-SHADOW_HALF;
  shadow.camera.near=.7;shadow.camera.far=128;
  shadow.bias=-.0002;shadow.normalBias=.054;shadow.camera.updateProjectionMatrix();
- let climate=CLIMATES.winter;
+ let climate=CLIMATES.winter,customTime=false,wantsShadows=false;
  const fogCold=color(0),fogWarm=color(0);
- function setSeason(season){
-   climate=climateProfile(season);
+ function setClimate(next,manual=false){
+   climate=next;customTime=manual;
+   sun.castShadow=wantsShadows&&(!customTime||climate.energy>.075);
    lightDirection.set(climate.sunX,climate.sunY,climate.sunZ).normalize();
    axisX.crossVectors(up,lightDirection).normalize();axisY.crossVectors(lightDirection,axisX).normalize();
    for(const name of ['top','horizon','cloud'])uniforms[name].value.setHex(climate[name]);
@@ -95,8 +96,10 @@ export function createSceneLighting(scene,mobile){
    fogCold.setHex(climate.fogCold);fogWarm.setHex(climate.fogWarm);
    fog.color.copy(fogCold);
  }
+ function setSeason(season){setClimate(climateProfile(season));}
  function setQuality(profile){
-   sun.castShadow=profile.shadows;
+   wantsShadows=profile.shadows;
+   sun.castShadow=wantsShadows&&(!customTime||climate.energy>.075);
    uniforms.fineCloud.value=profile.key==='high'?1:0;
  }
  function update({rover,heading,pocket,profile,camera,originX=0,originZ=0}){
@@ -104,7 +107,7 @@ export function createSceneLighting(scene,mobile){
    focus.copy(rover).addScaledVector(heading,7);
    // Snapping in absolute coordinates anchors the same shadow texels across
    // subpixel camera movement AND the floating-origin shifts at chunk seams.
-   if(profile.shadows){
+   if(sun.castShadow){
      absolute.set(focus.x+originX,focus.y,focus.z+originZ);
      const alongX=absolute.dot(axisX),alongY=absolute.dot(axisY);
      const texelX=2*SHADOW_HALF/shadow.mapSize.x,texelY=(29+SHADOW_HALF)/shadow.mapSize.y;
@@ -120,7 +123,7 @@ export function createSceneLighting(scene,mobile){
    fog.color.copy(fogCold).lerp(fogWarm,towardsSun**4*.45);
  }
  setSeason('winter');
- return {sky,sun,hemi,fog,setSeason,setQuality,update};
+ return {sky,sun,hemi,fog,setSeason,setClimate,setQuality,update};
 }
 
 function periodicHash(x,y){
