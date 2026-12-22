@@ -1,3 +1,4 @@
+import {addSummerStation,summerStationSite,stationVergeMaterial} from './summer-station.js';
 import {getSummerBirchMaterial} from './birch-foliage.js';
 import {addRuralUtilityLines} from './rural-utility-lines.js';
 import {wetRoadUV} from './wet-asphalt.js';
@@ -36,8 +37,8 @@ const dummy=new T.Object3D();
 const rows=40;
 const roadCols=[-1,-.97,-.89,-.75,-.53,-.34,-.17,0,.17,.34,.53,.75,.89,.97,1];
 const vergeCols=[0,.34,.64,1,1.55,2.4,3.8,5.9,8.2,12,16,21,28,37,48,62,81,98];
-function ribbon(start,columns,isRoad,point,side=1,pond=null,ground=terrain,field=null,crossing=null){
- const coords=[],rgb=[],uv=[],indices=[],crop=[],filmUV=[];
+function ribbon(start,columns,isRoad,point,side=1,pond=null,ground=terrain,field=null,crossing=null,station=null){
+ const coords=[],rgb=[],uv=[],indices=[],crop=[],filmUV=[],lot=[];
  const p=new T.Color(),stop=!isRoad&&side===1?stopSite(start/CHUNK,'summer'):null;
  function sample(s,col,h=road(s)){
    const x=isRoad?col*h.width*.5:side*(col+h.width*.5+.000009);
@@ -51,6 +52,7 @@ function ribbon(start,columns,isRoad,point,side=1,pond=null,ground=terrain,field
      const v=columns[j];
      const x=isRoad?v*h.width*.5:side*(v+h.width*.5);
      coords.push(...sample(s,v,h));uv.push(x*.21,(s-start)*.25);
+     if(station)lot.push(v,s-station.s);
      if(isRoad)filmUV.push(...wetRoadUV(x,start/CHUNK,i/rows));
      if(field){
        const pondClear=pond?clamp((pondRadius(pond,s,x)-1.12)/.24):1;
@@ -83,6 +85,7 @@ function ribbon(start,columns,isRoad,point,side=1,pond=null,ground=terrain,field
  const g=new T.BufferGeometry();
  for(const [name,values,size] of [['position',coords,3],['color',rgb,3],['uv',uv,2]])
     g.setAttribute(name,new T.Float32BufferAttribute(values,size));
+ if(station)g.setAttribute('ndLot',new T.Float32BufferAttribute(lot,2));
  if(isRoad)g.setAttribute('ndFilmUv',new T.Float32BufferAttribute(filmUV,2));
  if(field)g.setAttribute('ndField',new T.Float32BufferAttribute(crop,4));
  g.setIndex(indices);g.computeVertexNormals();
@@ -98,7 +101,7 @@ function ribbon(start,columns,isRoad,point,side=1,pond=null,ground=terrain,field
      normals.setXYZ(i*columns.length+j,nx/mag,ny/mag,nz/mag);
    }
  }
- const mesh=new T.Mesh(g,isRoad?roadMat:field?cropMat:terrainMat);mesh.receiveShadow=true;return mesh;
+ const mesh=new T.Mesh(g,isRoad?roadMat:station?stationVergeMaterial(terrainMat):field?cropMat:terrainMat);mesh.receiveShadow=true;return mesh;
 }
 function batch(group,geometry,mat,list,shadow=false){
  if(!list.length)return;
@@ -114,7 +117,7 @@ function batch(group,geometry,mat,list,shadow=false){
 export function createSummerChunk(index,mobile,texture,pavement=summerRoadMaterial(texture)){
  const start=index*CHUNK,rng=seeded(index*1345+678),group=new T.Group(),summerAssets=getSummerAssets();
  const ox=road(start).x,oz=-start,pond=pondSite(index,'summer',road,terrain);
- const field=fieldForTile(index,road,summerLandscape),crossing=crossingSite(index,road);
+ const station=summerStationSite(index),field=fieldForTile(index,road,summerLandscape),crossing=crossingSite(index,road);
  const naturalGround=pond?(s,o,h)=>pondTerrain(pond,s,o,terrain,road,h):terrain;
  const ground=crossing?(s,o,h)=>crossingTerrain(crossing,s,o,naturalGround,road,h):naturalGround;
  const point=(s,o,y,h=road(s))=>{const [x,v,z]=worldPoint(s,o,y,h);return [x-ox,v,z-oz];};
@@ -123,7 +126,7 @@ export function createSummerChunk(index,mobile,texture,pavement=summerRoadMateri
    const basin=pond?.side===side?pond:null;
    // Refine only beyond the drivable verge and only for the affected tile.
    const cols=basin?[...vergeCols,32,40,44,52,56,60,67,72,76].sort((a,b)=>a-b):vergeCols;
-   group.add(ribbon(start,side<0?[...cols].reverse():cols,false,point,side,basin,ground,field?.side===side?field:null,crossing));
+   group.add(ribbon(start,side<0?[...cols].reverse():cols,false,point,side,basin,ground,field?.side===side?field:null,crossing,side===1?station:null));
  }
  const birch=[[],[]],pine=[],farBirch=[],farPine=[],grass=[],houses=[[],[],[]];
  const tones=[0xe8ecdc,0xf5ebd0,0xd7e3ce,0xdde8dd];
@@ -172,5 +175,6 @@ export function createSummerChunk(index,mobile,texture,pavement=summerRoadMateri
  if(index===16)addSummerFieldAccess({group,index,field,road,terrain:ground,point,surfaces:group.children.slice(1,3),vegetation:[...summerAssets.birch,summerAssets.pine,summerAssets.birchFar,summerAssets.pineFar,summerAssets.grass]});
  addRuralUtilityLines({group,index,season:'summer',road,terrain,point,
    trees:[...summerAssets.birch,summerAssets.pine,summerAssets.birchFar,summerAssets.pineFar]});
+ if(station)addSummerStation({group,site:station,point,trees:[...summerAssets.birch,summerAssets.pine,summerAssets.birchFar,summerAssets.pineFar,summerAssets.grass]});
  return group;
 }

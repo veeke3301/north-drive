@@ -38,59 +38,87 @@ function stem(g, centers, widths, ringSides, tint){
  }
 }
 
-// A needle spray is a tapered, folded volume; its ridgeline can carry isolated snow.
-function spray(g, from, to, w, h, light, dark, frost, white){
- const dx=to[0]-from[0],dz=to[2]-from[2],len=Math.hypot(dx,dz)||1;
- const normal=[-dz/len,0,dx/len],p=mix(from,to,.50);
- const top=g.add([p[0],p[1]+h,p[2]],light.clone().lerp(white,frost*.88));
- const bottom=g.add([p[0],p[1]-h*.63,p[2]],dark);
- const left=g.add(offset(p,normal,w),light.clone().lerp(white,frost*.29));
- const right=g.add(offset(p,normal,-w*.86),dark.clone().lerp(light,.57));
- const root=g.add(from,dark), tip=g.add(to,light);
- g.tri(root,left,top);g.tri(root,top,right);g.tri(root,bottom,left);g.tri(root,right,bottom);
- g.tri(tip,top,left);g.tri(tip,right,top);g.tri(tip,left,bottom);g.tri(tip,bottom,right);
+const unit=x=>Math.max(0,Math.min(1,x));
+const sprigGreen=c(0x415c48),newNeedles=c(0x6a7956),needleShade=c(0x263e34);
+const snowLight=c(0xe0e9e9),snowShade=c(0xadbdc1),spruceBark=c(0x514539);
+
+// A woody branch bends down under snow and has a narrow raised fan above a
+// shaded underside. Two upper edges carry the white cap instead of painting
+// an entire triangle or whorl the same colour.
+function bough(g,root,a,len,width,drop,rise,height,bark,cover,shape,coarse,compact=false){
+ const dir=[Math.cos(a),0,Math.sin(a)],left=[-dir[2],0,dir[0]];
+ const center=t=>{
+   const p=offset(offset(root,dir,t*len),left,width*Math.sin(t*2.7)*shape*.39);
+   p[1]+=rise*Math.sin(t*2.15)-drop*t*t;return p;
+ };
+ const green=sprigGreen.clone().lerp(newNeedles,bark),under=needleShade.clone().lerp(green,.19);
+ const tip=g.add(center(1),green),start=g.add(root,under);
+ let previous=null;
+ for(const t of coarse?[.53]:[.21,.52,.79]){
+   const p=center(t),w=width*(.62+.38*Math.sin(t*3.11))*(1.15-.52*t),h=height*(.84+.23*Math.sin(t*3.7));
+   const frost=unit(cover*(.66+.36*Math.sin(t*2.7+shape*1.35)**2));
+   const paint=[
+     under.clone().lerp(green,.62),green.clone().lerp(snowLight,frost*.95),
+     green.clone().lerp(snowShade,frost*.84),under.clone().lerp(green,.44),under,
+   ];
+   const sides=[
+     offset(p,left,w),[p[0]+left[0]*w*.51,p[1]+h,p[2]+left[2]*w*.51],
+     [p[0]-left[0]*w*.41,p[1]+h*.91,p[2]-left[2]*w*.41],
+     offset(p,left,-w*(.87+.10*shape)),[p[0],p[1]-h*.47,p[2]],
+   ];
+   // At a distance, one snowy ridge keeps the fuller silhouette in budget
+   // without allocating another material or adding a foliage pass.
+   const ring=compact?[g.add(sides[0],paint[0]),g.add(mix(sides[1],sides[2],.48),paint[1]),
+     g.add(sides[3],paint[3]),g.add(sides[4],paint[4])]:sides.map((v,k)=>g.add(v,paint[k]));
+   for(let j=0;j<ring.length;j++){
+     const k=(j+1)%ring.length;
+     if(!previous)g.tri(start,ring[j],ring[k]);
+     else {g.tri(previous[j],ring[j],ring[k]);g.tri(previous[j],ring[k],previous[k]);}
+   }
+   previous=ring;
+ }
+ for(let j=0;j<previous.length;j++)g.tri(tip,previous[(j+1)%previous.length],previous[j]);
+ return center;
 }
 
-// Short, drooping side shoots and broken snow clusters prevent continuous cone bands.
-function conifer(seed,far=false){
- const rng=seeded(seed),g=builder();
- const wood=c(0x51483b), shade=c(0x273b32), pine=c(0x415b43), fresh=c(0x5d745b), snow=c(0xe4eeed);
- const trunkBend=(rng()-.5)*.045,branchWide=.91+rng()*.18;
- stem(g,[[0,0,0],[trunkBend*.35,.31,.011],[trunkBend*.56,.65,0],[trunkBend,.97,-.01]],
-   [.021,.014,.009,.002],far?4:6,(i,j)=>wood.clone().multiplyScalar(.60+.1*j));
- const layers=far?6:9,spin=rng()*TAU;
- for(let l=0;l<layers;l++){
-   const y=.16+l*.80/layers+(rng()-.5)*.028;
-   const lower=1-y, tierRadius=(.042+.214*lower**.73)*branchWide;
-   const branches=far?4:(l<=2?5:6),phase=spin+l*1.72+(rng()-.5)*.3;
-   for(let k=0;k<branches;k++) {
-     const a=phase+k*TAU/branches+(rng()-.5)*.25,r=tierRadius*(.65+rng()*.51);
-     const dir=[Math.cos(a),0,Math.sin(a)],normal=[-dir[2],0,dir[0]];
-     const rise=(rng()-.48)*.061;
-     const base=[trunkBend*y,y+(rng()-.5)*.041,.006];
-     const tip=offset(base,dir,r);tip[1]+=rise-.039*lower;
-     const outer=offset(base,dir,r*.35);outer[1]-=.022*lower;
-     const bright=pine.clone().lerp(fresh,rng()*.51);
-     const dust=rng()>.57 ? .22+rng()*.77 : rng()*.16;
-     spray(g,base,tip,r*(far?.32:.21),.029*lower+.013,bright,shade,dust,snow);
-     if(!far){
-       for(let n=0;n<3;n++) {
-         const fraction=.22+.20*n, spread=r*(.32-.055*n);
-         const p=mix(base,tip,fraction),forward=mix(outer,tip,.45+.22*n);
-         const side=n===1?-1:1;
-         forward[1]-=.013+rng()*.023;
-         const q=offset(forward,normal,spread*side);
-         spray(g,p,q,spread*.36,.013+lower*.015,bright,shade,n===2?dust:rng()*(rng()>.57?.92:.15),snow);
-         if(l>1&&n<2){
-           const q2=offset(forward,normal,-spread*side*.73);
-           spray(g,p,q2,spread*.27,.013+lower*.01,bright,shade,dust*.38,snow);
-         }
-       }
+export function growWinterSpruce(seed,far=false){
+ const rng=seeded(seed),g=builder(),spin=rng()*TAU;
+ const bx=(rng()-.5)*.064,bz=(rng()-.5)*.067;
+ const wide=.91+.19*rng(),crownBias=(rng()-.50)*.116;
+ const trunk=y=>[bx*y+.012*Math.sin(5.1*y)*y,y,bz*y-.011*Math.sin(y*5.9)*y];
+ const bark=(row,j)=>spruceBark.clone().multiplyScalar(.69+.08*j+.19*Math.sin(row*1.3+j*1.76)**2);
+ const knots=far?[0,.33,.68,.98]:[0,.13,.29,.47,.66,.82,.99];
+ stem(g,knots.map(trunk),knots.map(y=>.021*(1-y)**.81+.0013),far?4:6,bark);
+ const levels=far?[.16,.33,.48,.64,.78,.9]:[.14,.24,.35,.45,.54,.66,.72,.83,.88];
+ let primary=0,secondary=0;
+ for(let l=0;l<levels.length;l++){
+   const h=levels[l]+(rng()-.50)*(far?.050:.068);
+   const count=l<levels.length-2?(far?4:5):(far?(l===levels.length-1?3:4):4);
+   const phase=spin+l*2.39996+(rng()-.5)*.71;
+   for(let k=0;k<count;k++){
+     const a=phase+k*TAU/count+(rng()-.50)*(far?.52:.64);
+     // A shallow windward gap and uneven branch starts disguise the whorl
+     // without changing planting positions or creating floating cones.
+     const y=Math.max(.083,h+(rng()-.50)*(far?.058:.105)),t=1-y;
+     const sector=Math.cos(a-spin-.73*y);
+     const len=(.047+.231*t**.81+crownBias*t)*wide*(.78+.23*rng()+.18*sector);
+     const trunkward=trunk(y),jig=rng()-.5,snow=rng()>.30?.38+.59*rng():.09+.26*rng();
+     const lift=.009+.022*rng(),drop=.024+.046*t+.011*jig;
+     const axis=bough(g,trunkward,a,len,len*(far?.37:.31),drop,lift,.008+.021*t,.18+rng()*.49,snow,jig,far,far);
+     primary++;
+     if(!far)for(let q=0;q<2;q++){
+       const sign=q?1:-1,from=axis(.30+q*.22+rng()*.11);
+       const direction=a+sign*(.73+rng()*.46);
+       const twig=len*(.39-.075*q+rng()*.15);
+       bough(g,from,direction,twig,twig*(.33+.13*rng()),drop*(.44+rng()*.38),.009+.013*rng(),.006+.012*t,.24+rng()*.44,
+         snow*(.41+.56*rng()),jig*sign,true);
+       secondary++;
      }
    }
  }
- spray(g,[trunkBend,.86,0],[trunkBend+.014,1.015,.009],.022,.025,fresh,shade,.67,snow);
- return g.finish();
+ bough(g,trunk(.872),spin+.70,.053,.025,-.103,.039,.017,.51,.73,.11,true);
+ const geo=g.finish();
+ geo.userData={kind:'winter-spruce',far,primary,secondary};return geo;
 }
 
 function birch(seed,far=false){
@@ -143,8 +171,8 @@ function brush(seed){
 }
 
 export const vegetation = {
- spruce:[conifer(884),conifer(392),conifer(51)],
- spruceFar:conifer(97,true),
+ spruce:[growWinterSpruce(884),growWinterSpruce(392),growWinterSpruce(51)],
+ spruceFar:growWinterSpruce(97,true),
  birch:[birch(21),birch(699)],
  birchFar:birch(89,true),
  brush:brush(954),
