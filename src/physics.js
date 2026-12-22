@@ -2,6 +2,7 @@ import {manualDriveLimit,manualGearTarget} from './manual-transmission.js';
 import {sampleRoad} from './road.js';
 import {DEFAULT_VEHICLE_ID,getVehicle} from './vehicles.js';
 import {exteriorSpec} from './exterior-specs.js';
+import {yawStabilityCorrection} from './stability-assist.js';
 export const MASS=getVehicle(DEFAULT_VEHICLE_ID).mass;
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
 const smooth=(a,b,k)=>a+(b-a)*k;
@@ -135,17 +136,10 @@ export function stepCar(c,input,dt,road=sampleRoad(c.s)){
    c.omega=smooth(c.omega,c.v*Math.tan(angle)/WB,1-Math.exp(-h*12));
  } else {
    c.vy=clamp(c.vy+h*(cross-c.omega*c.v),-23,23);
-   // A bounded yaw correction resembles mild stability control: it returns
-   // progressively after releasing the handbrake and has less authority on
-   // ice. It never directly zeroes lateral velocity or heading.
-   const maxYaw=grip*9.81/absV;
-   const centre=clamp(1-Math.abs(c.steer)*1.62,0,1);
-   const beta=Math.atan2(c.vy,absV);
-   const sliding=clamp((Math.abs(beta)-.075)/.33,0,1);
-   const desiredYaw=clamp(c.v*Math.tan(angle)/WB+beta*1.15*Math.max(centre,sliding)*moving,-maxYaw,maxYaw);
-   const assist=(1-c.driftBlend)*Math.max(centre,sliding);
-   const budget=.37*(LF*maxF+LR*maxR);
-   const correction=clamp((desiredYaw-c.omega)*p.yawInertia*4,-budget,budget)*assist;
+   // The optional yaw correction returns progressively when the handbrake
+   // is released. Opting out does not alter any tire contact or grip limit.
+   const correction=input.stabilityAssist===false?0:
+     yawStabilityCorrection(c,angle,grip,absV,moving,WB,LF*maxF,LR*maxR,p.yawInertia);
    c.omega=clamp(c.omega+h*(torque+correction)/p.yawInertia,-2.5,2.5);
  }
  const fwd=c.v*tangent-c.vy*ax;

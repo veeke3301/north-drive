@@ -228,7 +228,7 @@ function input(){
  const digital=+vals.has('right')-+vals.has('left');
  return {throttle:+vals.has('throttle'),brake:+vals.has('brake'),
    steer:clamp(digital+(prefs.touchMode==='wheel'?wheelValue:0),-1,1),
-   steeringSensitivity:prefs.steering/100,handbrake:vals.has('handbrake')};
+   steeringSensitivity:prefs.steering/100,handbrake:vals.has('handbrake'),stabilityAssist:prefs.stabilityAssist};
 }
 function syncPedals(){const p=new Set(contacts.values());for(const button of pedals)button.classList.toggle('active',p.has(button.dataset.input));}
 function paintWheel(){wheel.style.setProperty('--wheel-angle',Math.round(wheelValue*114)+'deg');}
@@ -312,6 +312,7 @@ function applyPreferences(){
  ui.drive.style.setProperty('--touch-glass-alpha',String(prefs.touchOpacity/100));
  const manual=prefs.transmission==='manual';
  ui.drive.dataset.transmission=prefs.transmission;
+ ui.drive.dataset.stabilityAssist=String(prefs.stabilityAssist);
  by('touch-shifts').hidden=!manual;by('manual-hints').hidden=!manual;
  ui.gear.title=manual?'Ручное переключение':'Автоматическая коробка';
  ui.drive.dataset.swapSides=String(prefs.swapSides);
