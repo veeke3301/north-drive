@@ -27,6 +27,7 @@ import {bindPhotoCapture,photoFilename} from './photo-capture.js';
 import {getVehicle,VEHICLES} from './vehicles.js';
 import {createTripStats} from './trip-stats.js';
 import {bindTripStatsPanel} from './trip-stats-panel.js';
+import {bindRouteShare} from './route-share-panel.js';
 import {readGarage,writeGarage,PAINTS,WHEEL_STYLES,selectedPaint,selectedWheels,selectedCabin,wheelOrbit,wheelZoom} from './garage.js';
 
 const by=id=>document.getElementById(id);
@@ -345,6 +346,7 @@ const drivingClock=createDrivingClock();
 function show(next){
  if(state==='driving'&&next!=='driving')tripStats.flush();
  if(next!=='menu')statsPanel.close(false);
+ if(next!==state)routeShare.close(false);
  if(state==='paused'&&next!=='paused')photoCapture.reset();
  drivingClock.reset();
  state=next;ui.drive.dataset.state=state;
@@ -366,14 +368,15 @@ let winterSnow=season==='winter'&&readWinterSnow(store());
 // switching snow off restores daylight or the dedicated dusk route.
 let winterDusk=season==='winter'&&readWinterDusk(store());
 let summerRain=season==='summer'&&readSummerRain(store());
-let routeRoad=roadForWetMode(season,summerRain);
+let routeRoad=roadForWetMode(season,summerRain),sharedFog=null;
 let wiperMode=normalizeRainWiper(getSetting('wiperMode','auto'));
 const selectedRoute=()=>winterSnow?SNOW_ROUTE:winterDusk?DUSK_ROUTE:summerRain?RAIN_ROUTE:season;
+const effectiveFog=()=>dryFogAvailable(selectedRoute())&&(sharedFog??prefs.dryFog);
 const rainToggle=by('setting-summer-rain'),rainNote=by('setting-summer-rain-note'),summerRainNote=rainNote.textContent;
 const snowToggle=by('setting-winter-snow'),snowNote=by('setting-winter-snow-note'),winterSnowNote=snowNote.textContent;
 const fogToggle=by('setting-dry-fog'),fogNote=by('setting-dry-fog-note'),fogTag=by('route-fog-tag'),clearFogNote=fogNote.textContent;
 function syncDryFog(){
- const available=dryFogAvailable(selectedRoute()),active=available&&prefs.dryFog;
+ const available=dryFogAvailable(selectedRoute()),active=effectiveFog();
  fogToggle.disabled=!available;fogToggle.checked=active;
  const precipitation=summerRain?'дождь':winterSnow?'снегопад':null;
  const note=available?clearFogNote:precipitation?
@@ -488,9 +491,21 @@ routeSelect.addEventListener('change',()=>{
    writeWinterSnow(store(),winterSnow);
  }
  else writeSummerRain(store(),summerRain);
- const nextCar=createCar(garage.vehicle);nextCar.surface=routeRoad(0).surface;
- car=nextCar;writeSeason(store(),season);syncRoute();drawHud();
+ sharedFog=null;writeSeason(store(),season);previewRoute();
 });
+function previewRoute(){
+ car=createCar(garage.vehicle);car.surface=routeRoad(0).surface;
+ syncRoute();drawHud();
+}
+function applySharedRoute({route,fog}){
+ // Only this open session changes. The recipient's preferences are not
+ // written, including when a link overrides the currently saved fog.
+ winterSnow=route===SNOW_ROUTE;summerRain=route===RAIN_ROUTE;
+ winterDusk=route===DUSK_ROUTE||(winterSnow&&readWinterDusk(store()));
+ season=summerRain?'summer':normalizeSeason(route);
+ routeRoad=roadForWetMode(season,summerRain);sharedFog=fog;
+ previewRoute();ui.start.focus({preventScroll:true});
+}
 function begin(){
  engine=false;lights=false;syncGarage();car=createCar(garage.vehicle);car.surface=routeRoad(0).surface;uiLast=-1;
  setTripSignal('off');setDriveHeadlights('auto');view?.resetWindshield();skyClock.beginTrip();
@@ -552,7 +567,7 @@ ui['menu-settings'].addEventListener('click',e=>openSettings(e.currentTarget));
 ui['pause-settings'].addEventListener('click',e=>openSettings(e.currentTarget));
 ui['settings-reset'].addEventListener('click',()=>{
  cancelKeyBinding();keybindStatus.textContent='';
- release();prefs={...DEFAULT_PREFERENCES};applyPreferences();setMute(false);skyClock.reset();persistPreferences();
+ release();sharedFog=null;prefs={...DEFAULT_PREFERENCES};applyPreferences();setMute(false);skyClock.reset();persistPreferences();
 });
 keybind.addEventListener('toggle',()=>{if(!keybind.open)cancelKeyBinding();});
 by('keybind-reset').addEventListener('click',()=>{
@@ -590,7 +605,7 @@ for(const button of bindButtons){
 ui['setting-muted'].addEventListener('change',e=>setMute(e.currentTarget.checked));
 for(const f of fields)f.addEventListener('input',()=>{
  const key=f.dataset.pref,value=f.type==='checkbox'?f.checked:f.type==='range'?f.valueAsNumber:f.value;
- if(key==='dryFog'&&f.disabled)return;
+ if(key==='dryFog'){if(f.disabled)return;sharedFog=null;}
  if(key==='touchMode'||key==='swapSides'||key==='transmission')release();
  prefs=normalizePreferences({...prefs,[key]:value});applyPreferences();persistPreferences();
 });
@@ -608,10 +623,19 @@ ui.mute.addEventListener('click',toggleMute);
 ui.retry.addEventListener('click',()=>location.reload());
 const statsPanel=bindTripStatsPanel({dialog:by('stats-dialog'),trigger:by('menu-stats'),closeButton:by('stats-close'),
  rows:by('vehicle-stats'),status:by('stats-note'),menu:ui.menu,vehicles:VEHICLES,stats:tripStats,canOpen:()=>state==='menu'});
+const routeShare=bindRouteShare({
+ dialog:by('route-share-dialog'),triggers:[by('menu-share-route'),by('pause-share-route')],
+ closeButton:by('route-share-close'),title:by('route-share-title'),field:by('route-share-link'),
+ copy:by('route-share-copy'),system:by('route-share-system'),status:by('route-share-status'),
+ incoming:by('route-incoming'),incomingTitle:by('route-incoming-title'),accept:by('route-accept'),
+ snapshot:()=>({route:selectedRoute(),fog:effectiveFog()}),canShare:()=>state==='menu'||state==='paused',
+ canApply:()=>state==='menu',onApply:applySharedRoute,
+});
 const photoCapture=bindPhotoCapture({canvas:ui.scene,button:by('save-photo'),status:by('photo-status'),preview:by('photo-preview'),
  canCapture:()=>state==='paused'&&!lost,redraw:()=>view?.redrawLastRoadFrame(),filename:()=>photoFilename(car.vehicleId,camera)});
 
 window.addEventListener('keydown',e=>{
+ if(routeShare.handleKey(e))return;
  const shift=SHIFT_KEYS[e.code];
  if(shift&&state==='driving'&&prefs.transmission==='manual'&&!e.metaKey&&!e.altKey){
    // Ctrl reports ctrlKey=true on its own keydown.

@@ -77,11 +77,16 @@
      <h1 id="headline">NORTH<br />DRIVE</h1>
      <p class="tagline">Дороги России</p>
      <p id="route-description" class="lead">Белая обочина. Лёд в поворотах. Только дорога и звук рядной шестёрки.</p>
+     <section id="route-incoming" class="route-incoming" aria-label="Полученный маршрут" hidden>
+      <span>Маршрут из ссылки<strong id="route-incoming-title"></strong></span>
+      <button id="route-accept" class="glass" type="button">Открыть маршрут</button>
+     </section>
      <div class="home-actions">
       <button id="start" type="button">НАЧАТЬ ПОЕЗДКУ <span aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" focusable="false"><path d="M3.5 12.5 12 4M5.5 4H12v6.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
       <button id="menu-settings" type="button" class="glass menu-option"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false"><path stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M3 5h14M3 10h14M3 15h14M7 3v4m6 1v4m-5 1v4"/></svg>Параметры</button>
       <button id="menu-garage" type="button" class="glass menu-option"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" focusable="false" aria-hidden="true"><path d="M3 16V8l7-4 7 4v8M6 16v-5h8v5M6 13h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Гараж</button>
       <button id="menu-stats" class="glass menu-option" type="button" aria-haspopup="dialog"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" focusable="false" aria-hidden="true"><path d="M4 16h12M6 13V9m4 4V5m4 8V7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Статистика</button>
+      <button id="menu-share-route" class="glass menu-option" type="button" aria-haspopup="dialog">Поделиться маршрутом</button>
       <button class="glass menu-option" data-fullscreen-toggle type="button" aria-pressed="false"><span data-fullscreen-label>Во весь экран</span></button>
       <button id="pwa-install" type="button" class="glass menu-option" hidden>Установить игру</button>
      </div>
@@ -132,11 +137,30 @@
      <button id="pause-settings" class="action secondary" type="button">ПАРАМЕТРЫ</button>
      <button id="save-photo" class="action secondary" type="button">СОХРАНИТЬ КАДР · PNG</button>
      <p id="photo-status" role="status"></p><a id="photo-preview" href="#" target="_blank" rel="noopener" hidden>Открыть PNG</a>
+     <button id="pause-share-route" class="action secondary" type="button" aria-haspopup="dialog">ПОДЕЛИТЬСЯ МАРШРУТОМ</button>
      <button id="reset-position" class="action secondary" type="button">ВЕРНУТЬСЯ НА ДОРОГУ</button>
      <button id="restart" class="action secondary" type="button">НАЧАТЬ ЗАНОВО</button>
      <button id="exit" class="action secondary" type="button">В ГЛАВНОЕ МЕНЮ</button>
     </section>
    </div>
+   <dialog id="route-share-dialog" class="settings-card" role="dialog" aria-labelledby="route-share-heading" aria-describedby="route-share-note">
+    <div class="settings-inner">
+     <header class="settings-header">
+      <div><p class="overline"><i></i> NORTH DRIVE</p><h2 id="route-share-heading">Поделиться маршрутом</h2></div>
+      <button id="route-share-close" class="glass" type="button">Готово</button>
+     </header>
+     <div class="settings-scroll route-share-body">
+      <p id="route-share-title"></p>
+      <p id="route-share-note">Ссылка откроет тот же вариант карты и погоды с начала. Машина, время суток и пробег не передаются.</p>
+      <textarea id="route-share-link" aria-label="Ссылка на маршрут" rows="2" readonly spellcheck="false" inputmode="none"></textarea>
+      <div class="route-share-actions">
+       <button id="route-share-copy" class="glass" type="button">Копировать ссылку</button>
+       <button id="route-share-system" class="glass" type="button" hidden>Поделиться через устройство</button>
+      </div>
+      <p id="route-share-status" role="status"></p>
+     </div>
+    </div>
+   </dialog>
    <dialog id="stats-dialog" class="settings-card stats-card" aria-labelledby="stats-heading" aria-describedby="stats-note">
     <div class="settings-inner">
      <header class="settings-header">

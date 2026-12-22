@@ -1,0 +1,16 @@
+#route-share-dialog:not([open]){display:none}
+#route-share-dialog{position:fixed;inset:0;z-index:20;}
+#route-share-dialog .settings-header{align-items:center;}
+#route-share-dialog .settings-header h2{font-size:clamp(23px,6vw,35px);}
+#route-share-close{min-width:76px;min-height:44px;}
+.route-share-body{padding-bottom:14px;}
+.route-share-body p{margin:0 0 9px;color:#c5d6e5;font-size:13px;line-height:1.35;}
+#route-share-title{color:#f5c69f;font-weight:700;}
+#route-share-link{display:block;width:100%;margin:12px 0;padding:10px 12px;border:1px solid #b5c8da73;border-radius:10px;color:#eff5f8;background:#102131;font:13px system-ui;resize:none;overflow-wrap:anywhere;user-select:text;}
+.route-share-actions{display:flex;flex-wrap:wrap;gap:7px;}
+.route-share-actions button{min-height:44px;padding:8px 10px;font-size:13px;}
+#route-share-status{min-height:16px;margin:6px 0 0;color:#ffe0bf;}
+.route-incoming{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 9px;width:min(100%,340px);margin:0 0 8px;padding:7px 10px;border:1px solid #e8c1a477;border-radius:10px;background:#243648ee;color:#f8dfc7;font-size:12px;}
+.route-incoming strong{display:block;}
+.route-incoming button{min-height:44px;padding:6px 8px;font-size:12px;white-space:nowrap;}
+@media(pointer:coarse){#menu-share-route,#pause-share-route{min-height:44px;}}
