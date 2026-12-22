@@ -3,6 +3,7 @@ import {sampleRoad} from './road.js';
 import {DEFAULT_VEHICLE_ID,getVehicle} from './vehicles.js';
 import {exteriorSpec} from './exterior-specs.js';
 import {yawStabilityCorrection} from './stability-assist.js';
+import {handlingProfile,poweredDriftEntry} from './handling-modes.js';
 export const MASS=getVehicle(DEFAULT_VEHICLE_ID).mass;
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
 const smooth=(a,b,k)=>a+(b-a)*k;
@@ -43,7 +44,8 @@ export function stepCar(c,input,dt,road=sampleRoad(c.s)){
  const frontGrip=smooth(roadGrip,offGrip,frontOff),rearGrip=smooth(roadGrip,offGrip,rearOff);
  // Keep the single HUD label; individual tire contact stays continuous.
  c.surface=Math.abs(c.offset)>edge+.30?(road.offSurface??'snow'):road.surface??'asphalt';
- c.steer=smooth(c.steer,target,1-Math.exp(-h*(target===0?10:7)));
+ const handling=handlingProfile(input.handlingMode);
+ c.steer=smooth(c.steer,target,1-Math.exp(-h*(target===0?handling.centre:handling.turn)));
  c.reverseHold=brake>0.7 && t<0.05 && Math.abs(c.v)<0.36 ? c.reverseHold+h : 0;
  if(c.gear!==-1 && c.reverseHold>0.4) c.gear=-1;
  if(c.gear===-1 && t>0 && c.v>-.4){c.gear=1;c.reverseHold=0;}
@@ -88,7 +90,12 @@ export function stepCar(c,input,dt,road=sampleRoad(c.s)){
  // forcing the full steering rack when the tires cannot follow it.
  const lateralLimit=Math.atan(WB*9.81*grip*1.30/Math.max(14,speed*speed));
  const countering=c.steer*c.omega<0?clamp((Math.abs(c.omega)-.14)/.23,0,1):0;
- const driftRange=(c.driftBlend*.091+.032*countering)/(1+speed*.018);
+ const driftIntent=poweredDriftEntry(handling,c.v,t,c.steer,c.driftBlend);
+ // On ice the added steering/rotation has less authority, rather than
+ // asking the already-sliding tire for the same transient as dry asphalt.
+ const driftEntry=driftIntent>0?driftIntent*(.60+.40*clamp((grip-.28)/.58,0,1)):0;
+ let driftRange=(c.driftBlend*.091+.032*countering)/(1+speed*.018);
+ if(driftEntry>0)driftRange+=.070*driftEntry/(1+speed*.018);
  const angle=c.steer*sensitivity*Math.min(steeringRange,lateralLimit+driftRange);
  const absV=Math.max(2,Math.abs(c.v));
  const slipF=angle*moving-Math.atan2(c.vy+LF*c.omega,absV);
@@ -101,7 +108,10 @@ export function stepCar(c,input,dt,road=sampleRoad(c.s)){
  const rolling=clamp(speed/4.5,0,1);
  const lateralContact=rolling*rolling*(3-2*rolling);
  const fTurn=lateralContact*Math.tanh(slipF*smooth(roadGrip<.48?9.8:12,offGrip<.48?9.8:12,frontOff));
- const rTurn=lateralContact*(1-.72*c.driftBlend)*Math.tanh(slipR*smooth(roadGrip<.48?8.2:11,offGrip<.48?8.2:11,rearOff));
+ let rTurn=lateralContact*(1-.72*c.driftBlend)*Math.tanh(slipR*smooth(roadGrip<.48?8.2:11,offGrip<.48?8.2:11,rearOff));
+ // Only the requested cornering effort changes while intentionally drifting.
+ // The actual rear tire friction budget (maxR) and ellipse are unchanged.
+ if(driftEntry>0)rTurn*=1-.20*driftEntry;
  // Share each tire's friction budget between longitudinal and lateral
  // effort. Saturated throttle no longer switches rear lateral grip to zero.
  const fScale=maxF/Math.max(1,Math.hypot(fRequest,fTurn));
@@ -138,8 +148,9 @@ export function stepCar(c,input,dt,road=sampleRoad(c.s)){
    c.vy=clamp(c.vy+h*(cross-c.omega*c.v),-23,23);
    // The optional yaw correction returns progressively when the handbrake
    // is released. Opting out does not alter any tire contact or grip limit.
-   const correction=input.stabilityAssist===false?0:
+   let correction=input.stabilityAssist===false?0:
      yawStabilityCorrection(c,angle,grip,absV,moving,WB,LF*maxF,LR*maxR,p.yawInertia);
+   if(handling.yaw!==1)correction*=handling.yaw;
    c.omega=clamp(c.omega+h*(torque+correction)/p.yawInertia,-2.5,2.5);
  }
  const fwd=c.v*tangent-c.vy*ax;

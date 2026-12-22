@@ -16,6 +16,7 @@ import {SNOW_ROUTE,readWinterSnow,writeWinterSnow} from './winter-snow.js';
 import {RAIN_ROUTE,RAIN_LEVEL,RAIN_WIPER_LABELS,RAIN_WIPER_SHORT,nextRainWiper,normalizeRainWiper,readSummerRain,writeSummerRain} from './summer-rain.js';
 import {createAudio} from './audio.js';
 import {createCar,resetCar,stepCar} from './physics.js';
+import {handlingProfile} from './handling-modes.js';
 import {makeShiftQueue,SHIFT_KEYS,SHIFT_PEDALS} from './manual-transmission.js';
 import {MAPS,normalizeSeason,readSeason,writeSeason} from './season.js';
 import {roadForWetMode} from './wet-road.js';
@@ -234,7 +235,7 @@ function input(){
  const digital=+vals.has('right')-+vals.has('left');
  return {throttle:+vals.has('throttle'),brake:+vals.has('brake'),
    steer:clamp(digital+(prefs.touchMode==='wheel'?wheelValue:0),-1,1),
-   steeringSensitivity:prefs.steering/100,handbrake:vals.has('handbrake'),stabilityAssist:prefs.stabilityAssist};
+   steeringSensitivity:prefs.steering/100,handbrake:vals.has('handbrake'),stabilityAssist:prefs.stabilityAssist,handlingMode:prefs.handlingMode};
 }
 function syncPedals(){const p=new Set(contacts.values());for(const button of pedals)button.classList.toggle('active',p.has(button.dataset.input));}
 function paintWheel(){wheel.style.setProperty('--wheel-angle',Math.round(wheelValue*114)+'deg');}
@@ -320,6 +321,8 @@ function applyPreferences(){
  const manual=prefs.transmission==='manual';
  ui.drive.dataset.transmission=prefs.transmission;
  ui.drive.dataset.stabilityAssist=String(prefs.stabilityAssist);
+ ui.drive.dataset.handlingMode=prefs.handlingMode;
+ by('setting-handling-note').textContent=handlingProfile(prefs.handlingMode).description;
  by('touch-shifts').hidden=!manual;by('manual-hints').hidden=!manual;
  ui.gear.title=manual?'Ручное переключение':'Автоматическая коробка';
  ui.drive.dataset.swapSides=String(prefs.swapSides);
