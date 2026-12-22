@@ -1,3 +1,4 @@
+import {makeW212Cluster,makeW212Dash} from './w212-cockpit.js';
 import {F90_CLOCKS,makeF90Dash,makeF90CenterStack,makeF90Cluster,paintF90Clocks} from './f90-cockpit.js';
 import {JZX_CLOCKS,makeJzxDash,makeJzxCenterStack,makeJzxBinnacle,paintJzxClocks} from './jzx100-cockpit.js';
 import {PRIORA_CLOCKS,makePrioraCluster,makePrioraDash,makePrioraCenterStack,paintPrioraClocks} from './priora-cockpit.js';
@@ -453,10 +454,11 @@ export function makeCabin(id){
    metal:material(p[3],.38,.67),dark:material(0x161b21,.76),
    paint:vehiclePaint(0x374a5a,.32,.50),accent:tone(p[4],1.22),
  };
- const baseConsole=id==='f90'?makeF90CenterStack(cfg,mats,{skinGrid,block,knob,disc:(r,h,x,y,z,mat)=>tube({pos:[x,y,z],scale:[r,h,r]},capGeo,mat)}):id==='jzx100'?makeJzxCenterStack(cfg,mats,{block,knob}):id==='priora'?makePrioraCenterStack(cfg,mats,{block,knob}):consoles(cfg,mats);
+ const w212=id==='w212'?makeW212Dash(cfg,mats,{dashLeadingEdge,dashStations,skinGrid,block,knob}):null;
+ const baseConsole=w212?null:id==='f90'?makeF90CenterStack(cfg,mats,{skinGrid,block,knob,disc:(r,h,x,y,z,mat)=>tube({pos:[x,y,z],scale:[r,h,r]},capGeo,mat)}):id==='jzx100'?makeJzxCenterStack(cfg,mats,{block,knob}):id==='priora'?makePrioraCenterStack(cfg,mats,{block,knob}):consoles(cfg,mats);
  function staticShell(shared){
    const parts=new T.Group();
-   // Keep the factory static meshes identical until a licensed shell loads.
+   // The licensed alternative retains the legacy donor-specific console and cluster.
    // Shared parts have a separate firewall behind the borrowed dash openings.
    if(!shared){
      if(id==='e34'){
@@ -471,29 +473,44 @@ export function makeCabin(id){
      }else if(id==='f90'){
        mats.leather.side=T.DoubleSide;
        parts.add(makeF90Dash(cfg,mats,{dashLeadingEdge,dashStations,skinGrid,block}));
+     }else if(w212){
+       mats.leather.side=T.DoubleSide;
+       parts.add(w212.g);
      }else parts.add(moldedDash(cfg,mats));
    }
-   parts.add(bonnet(cfg,mats),doorsAndRoof(cfg,mats,!shared),baseConsole,
+   parts.add(bonnet(cfg,mats),doorsAndRoof(cfg,mats,!shared),...(w212&&!shared?[]:[baseConsole||consoles(cfg,mats)]),
      block(cfg.width*2.00,.061,2.38,0,.469,.100,mats.lower),
      block(cfg.width*1.80,.30,.080,0,.628,cfg.dashZ+.04,mats.lower));
    if(shared)parts.add(block(cfg.width*1.98,.49,.032,0,.864,cfg.dashZ-.17,mats.liner));
    return bake(parts);
  }
  const cabin=staticShell(false),factory=id==='w212'?cabin.children.slice():null;
- const cluster=id==='e34'?e34Gauges(cfg,mats):id==='priora'?prioraGauges(cfg,mats):id==='jzx100'?jzxGauges(cfg,mats):id==='f90'?f90Gauges(cfg,mats):gauges(id,cfg,mats),{wheel,rotor,rimRadius}=steeringWheel(cfg,mats);
+ const cluster=w212?makeW212Cluster(cfg,mats,getVehicle('w212'),{skinGrid,bake}):id==='e34'?e34Gauges(cfg,mats):id==='priora'?prioraGauges(cfg,mats):id==='jzx100'?jzxGauges(cfg,mats):id==='f90'?f90Gauges(cfg,mats):gauges(id,cfg,mats),{wheel,rotor,rimRadius}=steeringWheel(cfg,mats);
  const driver=makeDriverHands(cfg,wheel,rimRadius);
- cabin.add(cluster.g,wheel,driver.root,driver.brake,driver.selector);
- let alternate;
+ const panel=w212?new T.Group():cluster.g;
+ if(w212)panel.add(cluster.g,w212.liveClock);
+ cabin.add(panel,wheel,driver.root,driver.brake,driver.selector);
+ let alternate,donorGauges,sharedActive=false,clockMinute=null;
  function selectSharedTrim(surface){
    if(!factory)return false;
    if(surface&&!alternate){
      alternate=staticShell(true);
+     donorGauges=gauges(id,cfg,mats);
+     donorGauges.update(cluster.read);
+     alternate.add(donorGauges.g);
      alternate.name='licensed-w212-shared-trim';alternate.add(surface);
      cabin.add(alternate);
    }
    for(const part of factory)part.visible=!surface;
-   if(alternate)alternate.visible=Boolean(surface);
+   sharedActive=Boolean(surface);panel.visible=!sharedActive;
+   if(alternate)alternate.visible=sharedActive;
+   if(!sharedActive){cluster.update(cluster.read);w212.setMinutes(clockMinute);}
    return Boolean(surface);
  }
- return {cabin,cfg,rotor,driver,paint:mats.paint,selectSharedTrim,updateInstruments:cluster.update,readings:cluster.read};
+ const updateInstruments=w212?(state,minutes)=>{
+   clockMinute=minutes;
+   if(sharedActive){donorGauges.update(state);Object.assign(cluster.read,donorGauges.read);}
+   else{cluster.update(state);w212.setMinutes(minutes);}
+ }:cluster.update;
+ return {cabin,cfg,rotor,driver,paint:mats.paint,selectSharedTrim,updateInstruments,readings:cluster.read};
 }

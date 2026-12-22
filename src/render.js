@@ -512,7 +512,7 @@ export function createView(canvas,options={}){
      activateW212Cabin();
      cabinRig.rotor.rotation.z=-state.steer*1.52;
      cabinRig.driver.update(state,cabinRig.rotor.rotation.z,dt);
-     if(elapsed-lastTick>.048||lastView!=='cockpitdrive'){cabinRig.updateInstruments(state);lastTick=elapsed;}
+     if(elapsed-lastTick>.048||lastView!=='cockpitdrive'){cabinRig.updateInstruments(state,minutes);lastTick=elapsed;}
    }
    const raw=view+(menu?'menu':'drive');
    if(cockpit.visible){
