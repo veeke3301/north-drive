@@ -1,4 +1,5 @@
 import {makeWiperAudio} from './wiper-audio.js';
+import {makeRoadGrainAudio,roadGrainMix} from './road-grain-audio.js';
 import {makeRainAudio} from './rain-audio.js';
 const clamp=(a,b,c)=>Math.min(c,Math.max(b,a));
 const tones={
@@ -44,7 +45,7 @@ export function createAudio(){
    engine.start();exhaust.start();turbo.start();src.start();
    return {engine,exhaust,turbo};
  }
- let nodes,rainTrack,rainUnavailable=false,wiperTrack,wiperUnavailable=false;
+ let nodes,rainTrack,rainUnavailable=false,wiperTrack,wiperUnavailable=false,grainTrack,grainUnavailable=false;
  function target(node,value,constant=.07){node.setTargetAtTime(value,ctx.currentTime,constant);}
  function output(){if(ctx)target(master.gain,active&&!muted?.77*levels.volume:0,.085);}
  return {
@@ -59,8 +60,8 @@ export function createAudio(){
        nodes.exhaust.setPeriodicWave(makeWave(configuration[2]));
      }
    },
-   setActive(v){active=v;if(!v){rainTrack?.(0);wiperTrack?.stop();}output();},
-   setMuted(v){muted=v;if(v)wiperTrack?.stop();output();},
+   setActive(v){active=v;if(!v){rainTrack?.(0);wiperTrack?.stop();grainTrack?.stop();}output();},
+   setMuted(v){muted=v;if(v){wiperTrack?.stop();grainTrack?.stop();}output();},
    stopWipers(){wiperTrack?.stop();},
    wiperStroke(edge,cockpit,weather='rain'){
      if(!cockpit||!active||muted||!levels.volume||!levels.environment||!nodes||
@@ -72,7 +73,7 @@ export function createAudio(){
    },
    setLevels({volume,engine,environment}){
      levels={volume:clamp(volume/100,0,1),engine:clamp(engine/100,0,1),environment:clamp(environment/100,0,1)};
-     if(!levels.volume||!levels.environment)wiperTrack?.stop();
+     if(!levels.volume||!levels.environment){wiperTrack?.stop();grainTrack?.stop();}
      if(ctx&&engineMix&&ambientMix){
        target(engineMix.gain,levels.engine,.055);
        target(ambientMix.gain,levels.environment,.055);
@@ -87,6 +88,12 @@ export function createAudio(){
      }
      rainTrack?.(rainStrength,s.speed,cockpit);
      if(!cockpit)wiperTrack?.stop();
+     const grain=!muted&&levels.volume&&levels.environment?roadGrainMix(s,cockpit):null;
+     if(grain?.gain>0&&!grainTrack&&!grainUnavailable){
+       try{grainTrack=makeRoadGrainAudio(ctx,ambientMix);}
+       catch{grainUnavailable=true;/* Keep the existing road audio. */}
+     }
+     if(grain)grainTrack?.set(grain);else grainTrack?.stop();
      const load=Number(input.throttle||0),rpm=clamp(s.rpm,700,7450),speed=s.speed;
      const fire=rpm*configuration[0]/120;
      target(nodes.engine.frequency,fire,.055);target(nodes.exhaust.frequency,fire*.5,.060);

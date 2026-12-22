@@ -25,6 +25,7 @@ import {createWinterLowBeams,duskLightingKey} from './winter-dusk.js';
 import {createWinterLanterns} from './winter-lanterns.js';
 import {addScenery} from './scenery.js';
 import {addWinterCurveGuides} from './winter-curve-guides.js';
+import {addWinterHomestead} from './winter-homestead.js';
 import {addRoadsidePond,openPondGround,pondShoreTint,pondSeamHeight,pondSite,pondTerrain,setRoadsideWaterTime} from './roadside-pond.js';
 
 const PI=Math.PI, TAU=2*PI, clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
@@ -220,6 +221,7 @@ function createChunk(i,mobile,winterLanterns){
  addRoadsidePond({group,pond,mobile,point,road:sampleRoad,terrain:groundAt});
  winterLanterns.add({group,index:i,point,terrain:groundAt});
  addWinterCurveGuides({group,index:i,point,terrain:groundAt});
+ addWinterHomestead({group,index:i,point,terrain:groundAt,surfaces:group.children.slice(1,3)});
  return group;
 }
 

@@ -20,7 +20,7 @@ function outsideAxle(offset,span,edge){
 export function createCar(vehicleId=DEFAULT_VEHICLE_ID){
  const profile=getVehicle(vehicleId);
  return {vehicleId:profile.id,s:0,offset:1.55,yaw:0,v:0,vy:0,omega:0,steer:0,gear:1,rpm:profile.idleRpm,speed:0,
-   distance:0,time:0,slip:0,spin:0,accel:0,roll:0,shiftTime:0,reverseHold:0,driftBlend:0,surface:'snow'};
+   distance:0,time:0,slip:0,spin:0,accel:0,roll:0,shiftTime:0,reverseHold:0,driftBlend:0,surface:'snow',shoulderLoad:0,snowLoad:0};
 }
 export function resetCar(c,road=sampleRoad(c.s)) {
  const {vehicleId,s,distance,time}=c;
@@ -40,7 +40,7 @@ export function stepCar(c,input,dt,road=sampleRoad(c.s)){
  const frontOff=outsideAxle(c.offset+LF*ax,frontTrack*span,edge);
  const rearOff=outsideAxle(c.offset-LR*ax,rearTrack*span,edge);
  const frontGrip=smooth(roadGrip,offGrip,frontOff),rearGrip=smooth(roadGrip,offGrip,rearOff);
- // Keep the existing single label and audio choice; the physics is per axle.
+ // Keep the single HUD label; individual tire contact stays continuous.
  c.surface=Math.abs(c.offset)>edge+.30?(road.offSurface??'snow'):road.surface??'asphalt';
  c.steer=smooth(c.steer,target,1-Math.exp(-h*(target===0?10:7)));
  c.reverseHold=brake>0.7 && t<0.05 && Math.abs(c.v)<0.36 ? c.reverseHold+h : 0;
@@ -71,6 +71,10 @@ export function stepCar(c,input,dt,road=sampleRoad(c.s)){
  const massScale=mass/MASS;
  const frontN=clamp(mass*9.81*LR/WB-mass*c.accel*p.cgHeight/WB,4400*massScale,12100*massScale);
  const rearN=mass*9.81-frontN;
+ // Load-weighted audio signals never feed back into grip or drivetrain.
+ c.shoulderLoad=(frontN*frontOff+rearN*rearOff)/(mass*9.81);
+ const roadSnow=clamp(road.snow??Number(road.surface==='snow'),0,1);
+ c.snowLoad=smooth(roadSnow,Number((road.offSurface??'snow')==='snow'),c.shoulderLoad);
  const maxF=frontN*frontGrip,maxR=rearN*rearGrip;
  const grip=frontGrip===rearGrip?frontGrip:(maxF+maxR)/(mass*9.81);
  const moving=Math.sign(c.v || dir);
