@@ -1,3 +1,4 @@
+import {wetRoadUV} from './wet-asphalt.js';
 import * as T from 'three';
 import {CHUNK,seeded,worldPoint} from './road.js';
 import {sampleSummerRoad as road,summerTerrain as terrain} from './season.js';
@@ -33,7 +34,7 @@ const rows=40;
 const roadCols=[-1,-.97,-.89,-.75,-.53,-.34,-.17,0,.17,.34,.53,.75,.89,.97,1];
 const vergeCols=[0,.34,.64,1,1.55,2.4,3.8,5.9,8.2,12,16,21,28,37,48,62,81,98];
 function ribbon(start,columns,isRoad,point,side=1,pond=null,ground=terrain,field=null,crossing=null){
- const coords=[],rgb=[],uv=[],indices=[],crop=[];
+ const coords=[],rgb=[],uv=[],indices=[],crop=[],filmUV=[];
  const p=new T.Color(),stop=!isRoad&&side===1?stopSite(start/CHUNK,'summer'):null;
  function sample(s,col,h=road(s)){
    const x=isRoad?col*h.width*.5:side*(col+h.width*.5+.000009);
@@ -47,6 +48,7 @@ function ribbon(start,columns,isRoad,point,side=1,pond=null,ground=terrain,field
      const v=columns[j];
      const x=isRoad?v*h.width*.5:side*(v+h.width*.5);
      coords.push(...sample(s,v,h));uv.push(x*.21,(s-start)*.25);
+     if(isRoad)filmUV.push(...wetRoadUV(x,start/CHUNK,i/rows));
      if(field){
        const pondClear=pond?clamp((pondRadius(pond,s,x)-1.12)/.24):1;
        crop.push(...fieldCoordinates(field,s,x,h,pondClear));
@@ -78,6 +80,7 @@ function ribbon(start,columns,isRoad,point,side=1,pond=null,ground=terrain,field
  const g=new T.BufferGeometry();
  for(const [name,values,size] of [['position',coords,3],['color',rgb,3],['uv',uv,2]])
     g.setAttribute(name,new T.Float32BufferAttribute(values,size));
+ if(isRoad)g.setAttribute('ndFilmUv',new T.Float32BufferAttribute(filmUV,2));
  if(field)g.setAttribute('ndField',new T.Float32BufferAttribute(crop,4));
  g.setIndex(indices);g.computeVertexNormals();
  // Both left and right strips have a consistent winding and shared end slopes.
