@@ -326,11 +326,12 @@ let summerRain=season==='summer'&&readSummerRain(store());
 let routeRoad=roadForWetMode(season,summerRain);
 let wiperMode=normalizeRainWiper(getSetting('wiperMode','auto'));
 const selectedRoute=()=>winterSnow?SNOW_ROUTE:winterDusk?DUSK_ROUTE:summerRain?RAIN_ROUTE:season;
+const rainToggle=by('setting-summer-rain'),rainNote=by('setting-summer-rain-note'),summerRainNote=rainNote.textContent;
 const fogToggle=by('setting-dry-fog'),fogNote=by('setting-dry-fog-note'),fogTag=by('route-fog-tag'),clearFogNote=fogNote.textContent;
 function syncDryFog(){
  const available=dryFogAvailable(selectedRoute()),active=available&&prefs.dryFog;
  fogToggle.disabled=!available;fogToggle.checked=active;
- const note=available?clearFogNote:'Для этого варианта действует собственная погода.';
+ const note=available?clearFogNote:summerRain?'Пока идёт дождь, отдельный туман отключён. Ваш выбор сохранён.':'Для этого варианта действует собственная погода.';
  if(fogNote.textContent!==note)fogNote.textContent=note;
  fogTag.hidden=!active;ui.drive.dataset.dryFog=String(active);
  view?.setDryFog(active);
@@ -361,6 +362,8 @@ const routeDescription=by('route-description'),winterDescription=routeDescriptio
 function syncRoute(){
  const map=MAPS[season],names=[by('route-hud-name'),by('route-pause-name')];
  routeSelect.value=selectedRoute();ui.drive.dataset.season=season;
+ rainToggle.disabled=season!=='summer';rainToggle.checked=summerRain;
+ rainNote.textContent=rainToggle.disabled?'Доступно на летней карте «Русская глубинка».':summerRainNote;
  ui.drive.dataset.winterDusk=String(winterDusk);ui.drive.dataset.summerRain=String(summerRain);
  ui.drive.dataset.winterSnow=String(winterSnow);
  for(const node of names)node.textContent=winterSnow?(node===names[0]?'ЛЕС · СНЕГОПАД':'СЕВЕРНЫЙ ЛЕС · СНЕГОПАД'):
@@ -375,6 +378,16 @@ function syncRoute(){
    'Мокрая дорога, дождь и рабочие дворники. Режим щёток: кнопка рядом с камерой или E.':season==='winter'?winterDescription:map.description;
  view?.setSeason(season);view?.setWinterDusk(winterDusk);view?.setWinterSnow(winterSnow);view?.setSummerRain(summerRain);syncDryFog();syncWiperControls();skyClock.refresh();
 }
+// Change only the summer weather. The route picker also starts a fresh car;
+// using its change handler here would discard the trip and manual gear.
+rainToggle.addEventListener('change',()=>{
+ if(state!=='settings'||season!=='summer'){rainToggle.checked=summerRain;return;}
+ summerRain=rainToggle.checked;
+ routeRoad=roadForWetMode(season,summerRain);
+ const saved=writeSummerRain(store(),summerRain);
+ syncRoute();
+ ui['settings-save-status'].textContent=saved?'Изменения сохраняются на этом устройстве.':'Погода изменена, но браузер не разрешил сохранить её после закрытия игры.';
+});
 routeSelect.addEventListener('change',()=>{
  if(state!=='menu'){routeSelect.value=selectedRoute();return;}
  winterDusk=routeSelect.value===DUSK_ROUTE;summerRain=routeSelect.value===RAIN_ROUTE;
