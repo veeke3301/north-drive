@@ -1,3 +1,4 @@
+export {makeE34Fascia as makeE34CenterStack} from './e34-center-stack.js';
 import {BufferGeometry,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial,CanvasTexture,LinearMipmapLinearFilter,MeshStandardMaterial,SRGBColorSpace} from 'three';
 
 export const E34_CLOCKS=Object.freeze({
@@ -134,27 +135,6 @@ export function makeE34Dash(cfg,mats,{dashLeadingEdge,dashStations,skinGrid,bloc
      slit.rotation.y=side*.16;g.add(slit);
    }
  }
- return g;
-}
-export function makeE34CenterStack(cfg,mats,{block,vent,knob}){
- const g=new Group(),y=cfg.dashY,z=cfg.dashZ;
- g.name='e34-center-stack';
- // Local shell turns toward the driver; the steering, gear and parking
- // brake assemblies are intentionally still on their existing coordinates.
- g.position.set(cfg.driverX*.10,y,z+.230);
- g.rotation.y=-.18;
- const parts=[
-  block(.326,.211,.040,0,-.125,-.016,mats.dark),
-  block(.309,.008,.012,0,-.078,.011,mats.trim),
-  block(.213,.030,.012,-.021,-.120,.009,mats.dark),
-  block(.111,.011,.007,-.021,-.114,.019,mats.trim),
-  knob(.014,.110,-.125,.012,mats.lower),
-  block(.298,.038,.016,0,-.173,.009,mats.lower),
- ];
- for(const s of [-1,1])parts.push(vent(.141,.065,s*.077,-.031,.003,'square',mats));
- for(let i=0;i<6;i++)parts.push(block(.017,.010,.009,-.097+i*.035,-.144,.017,mats.lower));
- for(const x of [-.092,0,.092])parts.push(knob(.018,x,-.195,.017,mats.dark));
- g.add(...parts);
  return g;
 }
 const START=Math.PI*.75,SWEEP=Math.PI*1.5;

@@ -33,10 +33,10 @@ async function check(origin,id,mobile,label){
      }
      if(src.origin===origin.origin&&src.pathname.endsWith('/src/render.js')){
        try{
-         const r=await fetch(src),raw=await r.text(),marker='return {frame,getDiagnostics';
+         const r=await fetch(src),raw=await r.text(),marker='return {frame,';
          assert.ok(raw.includes(marker),'camera fixture response seam');
          return request.respond({status:r.status,contentType:'text/javascript',body:raw.replace(marker,
-           'return {qaCamera:()=>({world:cam.position.toArray(),car:car.position.toArray(),eye:cockpit.worldToLocal(cam.position.clone()).toArray(),fov:cam.fov,direction:cam.getWorldDirection(cam.position.clone()).toArray()}),frame,getDiagnostics')});
+           'return {qaCamera:()=>({world:cam.position.toArray(),car:car.position.toArray(),eye:cockpit.worldToLocal(cam.position.clone()).toArray(),fov:cam.fov,direction:cam.getWorldDirection(cam.position.clone()).toArray()}),frame,')});
        }catch(e){errors.push(String(e));return request.abort();}
      }
      return request.continue();

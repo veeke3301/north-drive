@@ -237,7 +237,7 @@ function consoles(cfg,mats){
  };
  const [ww,hh,top,ventStyle]=layout[k],shift=k==='classic'?d*.085:0;
  const back=z+.16;
- const stack=block(ww,hh,.093,shift,y-.134,back,mats.trim);stack.rotation.x=-.16;g.add(stack);
+ if(k!=='classic'){const stack=block(ww,hh,.093,shift,y-.134,back,mats.trim);stack.rotation.x=-.16;g.add(stack);}
  const dashSide=-(Math.sign(d)||-1);
  g.add(vent(k==='vertical'?.087:.118,k==='vertical'?.087:.061,dashSide*w*.79,y+.012,z+.116,ventStyle,mats),
    vent(k==='vertical'?.080:.113,k==='vertical'?.080:.060,-dashSide*w*.82,y+.030,z+.123,ventStyle,mats));
@@ -246,7 +246,7 @@ function consoles(cfg,mats){
    g.add(block(screenW+.025,.124,.050,shift,tempY,back-.050,mats.dark),
      face(staticScreen(k, c),screenW,.105,shift,tempY,back-.021));
  }
- if(k==='classic')g.add(makeE34CenterStack(cfg,mats,{block,vent,knob}));
+ if(k==='classic')g.add(makeE34CenterStack(cfg,mats,{block}));
  if(k==='vertical')g.add(block(ww*.78,.041,.020,shift,y-.087,back+.063,mats.dark),
    face(staticScreen(k,c),ww*.67,.035,shift,y-.087,back+.077));
  if(k!=='classic')for(const s of [-1,1]){
