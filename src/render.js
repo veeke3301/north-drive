@@ -1,3 +1,4 @@
+import {addRoutePanel} from './route-panels.js';
 import {applyTurnSignals,readTurnSignals} from './turn-signals.js';
 import {driveHeadlightStrength} from './drive-headlights.js';
 import {loadSharedW212} from './licensed-w212-cabin.js';
@@ -41,7 +42,6 @@ const asphalt=m(0xffffff,.87,0,{vertexColors:true,side:T.DoubleSide});
 const paint=m(0xfaf0d2,.74);
 const foliageMat=m(0xffffff,1,0,{vertexColors:true,side:T.DoubleSide});
 const brushMat=m(0xffffff,1,0,{vertexColors:true,side:T.DoubleSide});
-const signM=m(0x31526b,.72);
 const silver=m(0x778490,.48,.56);
 
 function snowRelief(){
@@ -153,7 +153,7 @@ function createChunk(i,mobile,winterLanterns){
  }
 
  const spruce=[[],[],[]], birch=[[],[]], ferns=[], farSpruce=[], farBirch=[];
- const marks=[],poles=[],signs=[];
+ const marks=[],poles=[];
  const softMin=mobile?27:34,detailRadius=mobile?23:35;
  const attempts=mobile?52:85;
  for(let side of [-1,1]){
@@ -204,27 +204,20 @@ function createChunk(i,mobile,winterLanterns){
                 [p[0],p[1]+.88,p[2],.061,.12,.061,0,side<0?0xc65146:0x313e4b]);
    }
  }
- if(i%3===0){
-   const s=start+32,h=sampleRoad(s),off=h.width*.5+1.10;
-   const p=point(s,off,terrainElevation(s,off),h);
-   poles.push([p[0],p[1]+1.13,p[2],.046,2.26,.046,0,0x77818a]);
-   signs.push([p[0],p[1]+2.02,p[2],1.28,.43,.037,h.heading]);
-   const q=point(s-.024,off,terrainElevation(s,off),h);
-   marks.push([q[0],q[1]+2.02,q[2],.90,.045,.02,h.heading,0xced0d0]);
- }
  const batches=[
    ...vegetation.spruce.map((g,n)=>instances(g,foliageMat,spruce[n],true)),
    ...vegetation.birch.map((g,n)=>instances(g,foliageMat,birch[n],true)),
    instances(vegetation.spruceFar,foliageMat,farSpruce),
    instances(vegetation.birchFar,foliageMat,farBirch),
    instances(vegetation.brush,brushMat,ferns),
-   instances(box,paint,marks),instances(box,silver,poles),instances(box,signM,signs),
+   instances(box,paint,marks),instances(box,silver,poles),
  ];
  for(const a of batches) if(a)group.add(a);
  addScenery({group,index:i,mobile,point,terrain:groundAt,pond,season:'winter'});
  addRoadsidePond({group,pond,mobile,point,road:sampleRoad,terrain:groundAt});
  winterLanterns.add({group,index:i,point,terrain:groundAt});
  addWinterCurveGuides({group,index:i,point,terrain:groundAt});
+ addRoutePanel({group,index:i,season:'winter',road:sampleRoad,terrain:groundAt,point});
  addWinterHomestead({group,index:i,point,terrain:groundAt,surfaces:group.children.slice(1,3)});
  return group;
 }

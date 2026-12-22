@@ -1,4 +1,5 @@
 import {wetRoadUV} from './wet-asphalt.js';
+import {addRoutePanel} from './route-panels.js';
 import * as T from 'three';
 import {CHUNK,seeded,worldPoint} from './road.js';
 import {sampleSummerRoad as road,summerTerrain as terrain} from './season.js';
@@ -163,6 +164,7 @@ export function createSummerChunk(index,mobile,texture,pavement=summerRoadMateri
  group.add(createSummerRoadPaint(start,road,point));
  addScenery({group,index,mobile,point,road,terrain:ground,pond,season:'summer'});
  addRoadsidePond({group,pond,mobile,point,road,terrain:ground});
+ addRoutePanel({group,index,season:'summer',road,terrain:ground,point});
  addSummerCrossing({group,crossing,mobile,point,road});
  if(index===16)addSummerFieldAccess({group,index,field,road,terrain:ground,point,surfaces:group.children.slice(1,3),vegetation:[...summerAssets.birch,summerAssets.pine,summerAssets.birchFar,summerAssets.pineFar,summerAssets.grass]});
  return group;
