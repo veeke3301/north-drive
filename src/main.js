@@ -19,6 +19,7 @@ import {roadForWetMode} from './wet-road.js';
 import {dryFogAvailable} from './dry-fog.js';
 import {DEFAULT_PREFERENCES,normalizePreferences,readPreferences,writePreferences,qualityProfile} from './preferences.js';
 import {initPwa} from './pwa.js';
+import {bindPhotoCapture,photoFilename} from './photo-capture.js';
 import {getVehicle,VEHICLES} from './vehicles.js';
 import {readGarage,writeGarage,PAINTS,WHEEL_STYLES,selectedPaint,selectedWheels,selectedCabin,wheelOrbit,wheelZoom} from './garage.js';
 
@@ -308,6 +309,7 @@ function persistPreferences(){
 }
 const drivingClock=createDrivingClock();
 function show(next){
+ if(state==='paused'&&next!=='paused')photoCapture.reset();
  drivingClock.reset();
  state=next;ui.drive.dataset.state=state;
  ui.headlights.disabled=state!=='driving';
@@ -510,6 +512,9 @@ ui.wipers.addEventListener('click',cycleWipers);
 ui.headlights.addEventListener('click',cycleDriveHeadlights);
 ui.mute.addEventListener('click',toggleMute);
 ui.retry.addEventListener('click',()=>location.reload());
+const photoCapture=bindPhotoCapture({canvas:ui.scene,button:by('save-photo'),status:by('photo-status'),preview:by('photo-preview'),
+ canCapture:()=>state==='paused'&&!lost,redraw:()=>view?.redrawLastRoadFrame(),filename:()=>photoFilename(car.vehicleId,camera)});
+
 window.addEventListener('keydown',e=>{
  const shift=SHIFT_KEYS[e.code];
  if(shift&&state==='driving'&&prefs.transmission==='manual'&&!e.metaKey&&!e.altKey){

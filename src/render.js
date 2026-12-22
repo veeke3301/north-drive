@@ -239,7 +239,8 @@ export function createView(canvas,options={}){
  const scene=new T.Scene(),lighting=createSceneLighting(scene,mobile);
  const winterLights=createWinterLowBeams(scene,mobile),winterLanterns=createWinterLanterns(scene);
  const reflection=createReflections(gl,mobile);
- canvas.addEventListener('webglcontextrestored',reflection.reset);
+ let hasLastRoadFrame=false;
+ canvas.addEventListener('webglcontextrestored',()=>{hasLastRoadFrame=false;reflection.reset();});
  const cam=new T.PerspectiveCamera(59,1,.045,220);
  const road=createRoadSurface(),drySummer=summerRoadMaterial(road.map);
  asphalt.map=road.map;
@@ -402,6 +403,7 @@ export function createView(canvas,options={}){
  function setSeason(choice){
    const next=normalizeSeason(choice);
    if(next===season)return;
+   hasLastRoadFrame=false;
    season=next;activeRoad=roadForSeason(next);activeTerrain=terrainForSeason(next);
    for(const i of chunks.keys())removeTile(i);
    originIndex=null;originX=0;originZ=0;lastView='';lastPlan=null;
@@ -465,6 +467,7 @@ export function createView(canvas,options={}){
  resize();window.addEventListener('resize',resize);
  function frame(state,view,elapsed,dt,menu=false,garage=null){
    if(garage){
+     hasLastRoadFrame=false;
      winterLights.update({enabled:false});winterLanterns.update({enabled:false});cabinRig.driver.update(state,0,dt,false);
      windshield?.update({active:false});if(rainField)rainField.mesh.visible=false;
      lastWeatherFrame=null;garageFrame(garage);return;
@@ -585,6 +588,14 @@ export function createView(canvas,options={}){
      lastWeatherFrame=elapsed;
    }
    gl.render(scene,cam);
+   hasLastRoadFrame=!menu;
+ }
+ function redrawLastRoadFrame(){
+   if(!hasLastRoadFrame||gl.getContext().isContextLost())return false;
+   // Do not call frame(): that would move the camera, animate effects and
+   // spend road streaming work. Repaint the current scene and camera only.
+   gl.render(scene,cam);
+   return true;
  }
  function getDiagnostics(){
    return {season,chunks:[...chunks.keys()].sort((a,b)=>a-b), origin:[originX,originZ],
@@ -605,5 +616,5 @@ export function createView(canvas,options={}){
  setSummerRain(options.summerRain);
  setDryFog(options.dryFog);
  setTimeOfDay(options.timeOfDay);
- return {frame,getDiagnostics,setSettings,setVehicle,setCabinOption,setSeason,setWinterDusk,setWinterSnow,setSummerRain,setDryFog,setWiperMode,setDriveHeadlights,setTimeOfDay,resetWindshield,setLightingSeason:lighting.setSeason};
+ return {frame,redrawLastRoadFrame,getDiagnostics,setSettings,setVehicle,setCabinOption,setSeason,setWinterDusk,setWinterSnow,setSummerRain,setDryFog,setWiperMode,setDriveHeadlights,setTimeOfDay,resetWindshield,setLightingSeason:lighting.setSeason};
 }
