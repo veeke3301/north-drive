@@ -319,6 +319,7 @@ function applyPreferences(){
  for(const b of pedals)if(b.dataset.input==='left'||b.dataset.input==='right')b.hidden=prefs.touchMode==='wheel';
  wheel.hidden=prefs.touchMode!=='wheel';
  ui['setting-haptics-row'].hidden=!supportsHaptics;
+ by('setting-rear-view-mirror').disabled=qualityProfile(prefs.quality,mobile).key==='low';
  view?.setSettings(prefs);
  audio.setLevels(prefs);
  for(const f of fields){
@@ -701,7 +702,7 @@ function loop(now){
  if(state==='garage'&&engine&&elapsed-audioLast>.05){
    const info=selectedInfo();audio.update({...previewCar,rpm:info.idleRpm+Math.sin(elapsed*2.7)*16}, {throttle:0},false);audioLast=elapsed;
  }
- try {view.frame(car,camera,elapsed,dt,state==='menu'||(state==='settings'&&returnState==='menu'),state==='garage'?{...orbitView,lights}:null);}
+ try {view.frame(car,camera,elapsed,dt,state==='menu'||(state==='settings'&&returnState==='menu'),state==='garage'?{...orbitView,lights}:null,state==='driving');}
  catch(e){console.error(e);if(state==='settings')closeSettings();show('unsupported');return;}
  frameId=requestAnimationFrame(loop);
 }

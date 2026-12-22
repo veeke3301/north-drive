@@ -19,6 +19,7 @@ import {RAIN_LEVEL,RAIN_ROUTE,normalizeRainWiper} from './summer-rain.js';
 import {SNOW_LEVEL,snowPointBudget} from './winter-snow.js';
 import {createRainField} from './rain-field.js';
 import {makeWindshield} from './windshield-film.js';
+import {makeRearViewMirror} from './rear-view-mirror.js';
 import {makeWetAsphalt} from './wet-asphalt.js';
 import {normalizeSeason,roadForSeason,terrainForSeason} from './season.js';
 import {createSceneLighting,createRoadSurface,climateProfile} from './scene-lighting.js';
@@ -240,8 +241,9 @@ export function createView(canvas,options={}){
  const scene=new T.Scene(),lighting=createSceneLighting(scene,mobile);
  const winterLights=createWinterLowBeams(scene,mobile),winterLanterns=createWinterLanterns(scene);
  const reflection=createReflections(gl,mobile);
+ const rearMirror=makeRearViewMirror(gl,scene,mobile,lighting.sky);let mirrorEnabled=options.rearViewMirror===true;
  let hasLastRoadFrame=false;
- canvas.addEventListener('webglcontextrestored',()=>{hasLastRoadFrame=false;reflection.reset();});
+ canvas.addEventListener('webglcontextrestored',()=>{hasLastRoadFrame=false;reflection.reset();rearMirror.reset();});
  const cam=new T.PerspectiveCamera(59,1,.045,220);
  const road=createRoadSurface(),drySummer=summerRoadMaterial(road.map);
  asphalt.map=road.map;
@@ -459,6 +461,8 @@ export function createView(canvas,options={}){
    gl.setSize(vw,vh,false);cam.aspect=vw/vh;cam.updateProjectionMatrix();
  }
  function setSettings(next){
+   if(typeof next.rearViewMirror==='boolean')mirrorEnabled=next.rearViewMirror;
+   if(!mirrorEnabled||next.quality==='low')rearMirror.release();
    ({cockpitFov,chaseDistance}=normalizePreferences({cockpitFov,chaseDistance,...next}));
    const previousReduced=reduced;reduced=osReduced.matches||Boolean(next.reducedMotion);
    if(next.quality===graphic){if(reduced!==previousReduced)applySnowProfile();return;}
@@ -468,8 +472,9 @@ export function createView(canvas,options={}){
    applySnowProfile();resize();
  }
  resize();window.addEventListener('resize',resize);
- function frame(state,view,elapsed,dt,menu=false,garage=null){
+ function frame(state,view,elapsed,dt,menu=false,garage=null,drive=false){
    if(garage){
+     rearMirror.release();
      hasLastRoadFrame=false;
      winterLights.update({enabled:false});winterLanterns.update({enabled:false});cabinRig.driver.update(state,0,dt,false);
      windshield?.update({active:false});if(rainField)rainField.mesh.visible=false;
@@ -590,6 +595,7 @@ export function createView(canvas,options={}){
      }else windshield?.update({active:false});
      lastWeatherFrame=elapsed;
    }
+   rearMirror.update({enabled:mirrorEnabled&&profile.key!=='low'&&!menu,drive,cabin:cockpit,id:rigID,cfg:cabinRig.cfg,viewer:cam,elapsed});
    gl.render(scene,cam);
    hasLastRoadFrame=!menu;
  }
@@ -601,7 +607,7 @@ export function createView(canvas,options={}){
    return true;
  }
  function getDiagnostics(){
-   return {season,chunks:[...chunks.keys()].sort((a,b)=>a-b), origin:[originX,originZ],
+   return {season,mirror:rearMirror.diagnostics(),chunks:[...chunks.keys()].sort((a,b)=>a-b), origin:[originX,originZ],
      originIndex,window:lastPlan&&[lastPlan.first,lastPlan.last],vehicle:rigID,wheelStyle:rigWheelStyle,
      cockpit:cockpit.visible&&!garageView&&{vehicle:rigID,driverSide:cabinRig.cfg.side,cluster:cabinRig.cfg.cluster,steeringAngle:cabinRig.rotor.rotation.z,driverHands:cabinRig.driver.read,sharedCabin:rigID==='w212'?cabinState:'studio',...cabinRig.readings},
      garage:garageView&&{...garageView,vehicle:rigID,wheelStyle:rigWheelStyle,paintHex:rig.paint.color.getHex(),dimensions:rig.dimensions,spots:showroom.spots.map(x=>x.intensity)},
