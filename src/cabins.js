@@ -1,3 +1,4 @@
+import {JZX_CLOCKS,makeJzxDash,makeJzxCenterStack,makeJzxBinnacle,paintJzxClocks} from './jzx100-cockpit.js';
 import {PRIORA_CLOCKS,makePrioraCluster,makePrioraDash,makePrioraCenterStack,paintPrioraClocks} from './priora-cockpit.js';
 import {E34_CLOCKS,makeE34Binnacle,makeE34Dash,makeE34CenterStack,paintE34Clocks} from './e34-cockpit.js';
 import {vehiclePaint} from './reflections.js';
@@ -235,10 +236,9 @@ function consoles(cfg,mats){
    classic:[.33,.293,.999,'square'],
    vertical:[.308,.355,.985,'round'],
    screen:[.43,.272,1.04,'square'],
-   cassette:[.32,.299,.955,'square'],
    inset:[.39,.347,.993,'square'],
  };
- const [ww,hh,top,ventStyle]=layout[k],shift=k==='classic'?d*.085:k==='cassette'?d*.065:0;
+ const [ww,hh,top,ventStyle]=layout[k],shift=k==='classic'?d*.085:0;
  const back=z+.16;
  const stack=block(ww,hh,.093,shift,y-.134,back,mats.trim);stack.rotation.x=-.16;g.add(stack);
  const dashSide=-(Math.sign(d)||-1);
@@ -268,26 +268,6 @@ function consoles(cfg,mats){
    }
  }
  if(k==='classic')g.add(makeE34CenterStack(cfg,mats,{block,vent,knob}));
- if(k==='cassette'){
-   // Japanese-market analog stack: twin dashboard outlets, small climate
-   // indicator and a double-DIN radio, not an exposed tablet.
-   const warm=new T.MeshBasicMaterial({color:0xb99155}), turquoise=new T.MeshBasicMaterial({color:0x849f92});
-   const panelZ=back+.076;
-   g.add(block(.269,.114,.021,shift,y-.169,panelZ,mats.dark),
-     block(.187,.025,.013,shift,y-.126,panelZ+.014,mats.lower),
-     block(.108,.010,.008,shift+.006,y-.126,panelZ+.023,turquoise),
-     block(.204,.009,.009,shift,y-.164,panelZ+.018,mats.metal),
-     block(.122,.013,.008,shift+.028,y-.184,panelZ+.018,warm),
-     knob(.017,shift-.101,y-.189,panelZ+.018,mats.metal),
-     knob(.014,shift+.104,y-.189,panelZ+.018,mats.dark));
-   for(let i=0;i<7;i++)g.add(block(.015,.006,.008,shift+(i-3)*.024,y-.211,panelZ+.016,mats.lower));
-   const passenger=-w*.54;
-   g.add(block(.301,.007,.013,passenger,y-.096,back-.032,mats.trim),
-     block(.072,.014,.013,passenger,y-.151,back-.025,mats.dark));
-   const archX=d+.284;
-   g.add(block(.080,.051,.030,archX,y-.088,back,mats.trim));
-   for(let i=-1;i<=1;i++)g.add(block(.017,.026,.008,archX+i*.023,y-.089,back+.023,mats.dark));
- }
  if(k==='vertical')g.add(block(ww*.78,.041,.020,shift,y-.087,back+.063,mats.dark),
    face(staticScreen(k,c),ww*.67,.035,shift,y-.087,back+.077));
  if(k!=='classic')for(const s of [-1,1]){
@@ -295,7 +275,7 @@ function consoles(cfg,mats){
    g.add(vent(ww*.389,k==='vertical'?.087:.054,shift+s*ww*.232,vy,vz,ventStyle,mats));
  }
  if(k!=='classic')for(let j=-1;j<=1;j++){
-   g.add(knob(k==='cassette'?.016:.020,shift+j*ww*.248,y-.254,back+.072,mats.metal));
+   g.add(knob(.020,shift+j*ww*.248,y-.254,back+.072,mats.metal));
    const small=block(.019,.011,.029,shift+j*ww*.243,y-.213,back+.068,mats.lower);g.add(small);
  }
  g.add(block(ww*.82,.114,.38,shift,y-.342,back+.287,mats.lower),
@@ -340,18 +320,35 @@ function prioraGauges(cfg,mats){
  update(read);
  return {g,update,read};
 }
+function jzxGauges(cfg,mats){
+ const profile=getVehicle('jzx100'),cv=document.createElement('canvas');
+ cv.width=JZX_CLOCKS.width;cv.height=JZX_CLOCKS.height;
+ const ctx=cv.getContext('2d',{alpha:false}),tx=new T.CanvasTexture(cv);
+ tx.colorSpace=T.SRGBColorSpace;tx.generateMipmaps=true;tx.minFilter=T.LinearMipmapLinearFilter;
+ const g=makeJzxBinnacle(cfg,mats,tx,{skinGrid}),read={speed:0,rpm:profile.idleRpm,gear:1};
+ let lastSpeed=-1,lastRpm=-1,lastGear;
+ function update(state){
+   const speed=Math.max(0,Number(state.speed)||0),rpm=Math.max(0,Number(state.rpm)||0),gear=state.gear;
+   Object.assign(read,{speed,rpm,gear});
+   const newSpeed=Math.round(speed*2),newRpm=Math.round(rpm/20);
+   if(lastSpeed===newSpeed&&lastRpm===newRpm&&lastGear===gear)return;
+   lastSpeed=newSpeed;lastRpm=newRpm;lastGear=gear;
+   paintJzxClocks(ctx,{speed,rpm,gear,redline:profile.redline});tx.needsUpdate=true;
+ }
+ update(read);return {g,update,read};
+}
 function gauges(id,cfg,mats){
  const profile=getVehicle(id),kind=cfg.cluster,d=cfg.driverX;
- const width=kind==='digital-widescreen'?.557:kind==='green-round'?.474:kind==='tourer-analog'?.515:.498;
- const height=kind==='digital-widescreen'?.159:kind==='tourer-analog'?.150:.192;
- const y=cfg.dashY+.187+(kind==='digital-widescreen'?.044:kind==='tourer-analog'?.023:0),z=cfg.dashZ+.196;
+ const width=kind==='digital-widescreen'?.557:kind==='green-round'?.474:.498;
+ const height=kind==='digital-widescreen'?.159:.192;
+ const y=cfg.dashY+.187+(kind==='digital-widescreen'?.044:0),z=cfg.dashZ+.196;
  const cv=document.createElement('canvas');cv.width=560;cv.height=194;
  const ctx=cv.getContext('2d',{alpha:false});
  const tx=new T.CanvasTexture(cv);tx.colorSpace=T.SRGBColorSpace;
  const g=new T.Group();
  const angle=-.045;
  const c=cfg.palette[4];
- const scales=kind==='green-round'?[220,8]:kind==='digital-widescreen'?[320,8]:kind==='silver-triple'?[320,8]:kind==='tourer-analog'?[180,8]:[280,8];
+ const scales=kind==='green-round'?[220,8]:kind==='digital-widescreen'?[320,8]:kind==='silver-triple'?[320,8]:[280,8];
  const bezel=block(width+.044,height+.04,.063,d,y,z-.016,mats.dark);
  bezel.rotation.x=angle;g.add(bezel);
  const hood=block(width+.061,.024,.139,d,y+height*.56,z-.016,mats.leather);
@@ -402,18 +399,6 @@ function gauges(id,cfg,mats){
      txt('СЕВЕРНЫЙ ЛЕС',280,151,'#b3c2ca',12,'center',true);
      txt(Math.round(speed),131,179,'#deeced',16,'center',true);
      txt((rpm/1000).toFixed(1),429,179,'#deeced',16,'center',true);
-   }else if(kind==='tourer-analog'){
-     const gold='#cfaa6e', needle='#ed9b52';
-     ctx.fillStyle='#161514';ctx.fillRect(10,11,540,172);
-     drawDial(157,91,67,180,20,speed,'КМ/Ч',gold,needle);
-     drawDial(382,91,65,8,1,rpm/1000,'×1000',gold,needle,profile.redline/1000);
-     for(const [x,caption] of [[56,'F'],[496,'H']]){
-       arc(x,92,29,-Math.PI*.82,-Math.PI*.18,1.3,'#9b7955');
-       txt(caption,x,78,'#b9935f',10);
-       txt(caption==='F'?'E':'C',x,109,'#b9935f',10);
-     }
-     ctx.fillStyle='#313223';ctx.fillRect(226,136,102,25);
-     txt('D   '+gear,278,154,'#a6b981',16,'center',true);
    }else{
      const highlight=kind==='amber-twin'?'#e7bf9c':kind==='green-round'?'#c2e0cd':kind==='ivory-triple'?'#f0eaca':'#e0e6e8';
      const needle=kind==='green-round'?'#d8fbeb':kind==='silver-triple'?'#f58f78':'#f6a878';
@@ -488,7 +473,7 @@ export function makeCabin(id){
    metal:material(p[3],.38,.67),dark:material(0x161b21,.76),
    paint:vehiclePaint(0x374a5a,.32,.50),accent:tone(p[4],1.22),
  };
- const baseConsole=id==='priora'?makePrioraCenterStack(cfg,mats,{block,knob}):consoles(cfg,mats);
+ const baseConsole=id==='jzx100'?makeJzxCenterStack(cfg,mats,{block,knob}):id==='priora'?makePrioraCenterStack(cfg,mats,{block,knob}):consoles(cfg,mats);
  function staticShell(shared){
    const parts=new T.Group();
    // Keep the factory static meshes identical until a licensed shell loads.
@@ -500,6 +485,9 @@ export function makeCabin(id){
      }else if(id==='priora'){
        mats.leather.side=T.DoubleSide;
        parts.add(makePrioraDash(cfg,mats,{dashLeadingEdge,dashStations,skinGrid,block}));
+     }else if(id==='jzx100'){
+       mats.leather.side=T.DoubleSide;
+       parts.add(makeJzxDash(cfg,mats,{dashLeadingEdge,dashStations,skinGrid,block}));
      }else parts.add(moldedDash(cfg,mats));
    }
    parts.add(bonnet(cfg,mats),doorsAndRoof(cfg,mats,!shared),baseConsole,
@@ -509,7 +497,7 @@ export function makeCabin(id){
    return bake(parts);
  }
  const cabin=staticShell(false),factory=id==='w212'?cabin.children.slice():null;
- const cluster=id==='e34'?e34Gauges(cfg,mats):id==='priora'?prioraGauges(cfg,mats):gauges(id,cfg,mats),{wheel,rotor,rimRadius}=steeringWheel(cfg,mats);
+ const cluster=id==='e34'?e34Gauges(cfg,mats):id==='priora'?prioraGauges(cfg,mats):id==='jzx100'?jzxGauges(cfg,mats):gauges(id,cfg,mats),{wheel,rotor,rimRadius}=steeringWheel(cfg,mats);
  const driver=makeDriverHands(cfg,wheel,rimRadius);
  cabin.add(cluster.g,wheel,driver.root,driver.brake,driver.selector);
  let alternate;
