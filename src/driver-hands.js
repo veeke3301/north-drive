@@ -7,8 +7,8 @@ const finite=v=>Number.isFinite(v)?v:0;
 const clamp01=v=>clamp(finite(v),0,1);
 const reachRates={gear:[.16,.11,.24],brake:[.18,.00,.25]};
 
-// The gearbox is automatic in the simulator. The animation consumes actual
-// gear transitions / parking brake application; it does not change control.
+// Animation follows actual gear transitions (automatic or manual) and
+// parking brake application; it does not change control.
 export function makeDriverAction(){
  let lastGear=null,timer=Infinity,gap=Infinity,carTime=null,brakeMix=0,braking=false;
  return function update(state={},dt=0,active=true){
@@ -113,11 +113,13 @@ function gloveGeometries(){
    [-.002,.042,-.011,.023,.011]
  ],12)];
  for(let i=0;i<4;i++){
-   const x=(i-1.5)*.0145-.002,len=[.033,.043,.041,.035][i],r=[.0063,.0070,.0068,.0066][i];
-   core.push(form([[x,.032,-.005,r,.0074],[x,.043,-.006,r,.0078],
-     [x,.043+len*.43,-.014,r,.0079],[x*.98,.045+len*.56,-.027,r*.92,.0072],
-     [x*.94,.044+len*.43,-.039,r*.84,.0065],[x*.90,.038+len*.35,-.042,r*.58,.0048],
-     [x*.90,.036+len*.31,-.042,r*.24,.0020]]));
+   // Curl behind the rim: tips return toward the palm instead of
+   // sitting straight inside the circle. Different digit lengths remain.
+   const x=(i-1.5)*.0145-.002,shape=[-.002,.008,.006,0][i],r=[.0063,.0070,.0068,.0066][i];
+   core.push(form([[x,.031,-.005,r,.0072],[x,.040,-.007,r,.0078],
+     [x,.046+shape*.36,-.015,r,.0079],[x*.98,.045+shape*.28,-.028-shape*.26,r*.94,.0072],
+     [x*.94,.039+shape*.22,-.040-shape*.26,r*.84,.0065],[x*.91,.031+shape*.19,-.046-shape*.17,r*.64,.0048],
+     [x*.88,.027+shape*.15,-.048-shape*.20,r*.29,.0022]]));
  }
  core.push(form([[.018,-.015,.002,.009,.010],[.027,-.003,.003,.0098,.0108],
    [.036,.012,.002,.009,.0094],[.040,.024,-.006,.0074,.0080],
@@ -146,14 +148,19 @@ function makeArm(left){
  return {root,hand,sleeve,sections,wrist:vec(),elbow:vec(),shoulder:vec(),approach:vec(),
    grip:vec(),target:vec(),radial:vec(),y:vec(),x:vec(),z:vec(),rotation:new T.Quaternion(),reach:new T.Quaternion(),basis:new T.Matrix4()};
 }
+const forearmStations=[.255,.46,.77,.937,.99,1],sleeveHandle=vec();
 function poseSleeve(arm){
  const {sections:s,shoulder,elbow,wrist,approach}=arm;
  s[0].p.copy(shoulder);s[1].p.copy(shoulder).lerp(elbow,.43);s[2].p.copy(shoulder).lerp(elbow,.79);
  s[3].p.copy(shoulder).lerp(elbow,.94);
  s[4].p.copy(elbow).multiplyScalar(.70).addScaledVector(s[2].p,.15).addScaledVector(approach,.15);
- s[5].p.copy(elbow).lerp(approach,.29);s[6].p.copy(elbow).lerp(approach,.63);
- s[7].p.copy(elbow).lerp(approach,.91);s[8].p.copy(approach).lerp(wrist,.31);
- s[9].p.copy(approach).lerp(wrist,.70);s[10].p.copy(wrist);
+ // One curve from elbow to wrist, tangent to the glove at the cuff.
+ const firstHandle=sleeveHandle.copy(elbow).lerp(wrist,.29);
+ for(let i=0;i<forearmStations.length;i++){
+   const t=forearmStations[i],u=1-t;
+   s[i+5].p.copy(elbow).multiplyScalar(u*u*u)
+    .addScaledVector(firstHandle,3*u*u*t).addScaledVector(approach,3*u*t*t).addScaledVector(wrist,t*t*t);
+ }
  updateRings(arm.sleeve.geometry,s,sleeveSides,false);
 }
 function knob(w,h,d,x,y,z,mat){
@@ -250,7 +257,7 @@ export function makeDriverHands(cfg,wheel,radius){
      arm.elbow.x+=xdir*.045*(1-n*.60);
      arm.elbow.y=Math.min(arm.elbow.y-.105,cfg.dashY-.15);
      arm.elbow.z-=.026;
-     arm.approach.set(0,-.034,0).applyQuaternion(arm.rotation).add(arm.wrist);
+     arm.approach.set(0,-.042,0).applyQuaternion(arm.rotation).add(arm.wrist);
      poseSleeve(arm);
    }
    read.mode=pose.mode;read.steering=angle;read.grip=[left.hand.position.toArray(),right.hand.position.toArray()];
