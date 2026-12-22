@@ -1,4 +1,5 @@
-import {sampleRoad,terrainElevation} from './road.js';
+import {CHUNK,sampleRoad,terrainElevation} from './road.js';
+import {crossingDriveHeight,crossingSite} from './summer-crossing.js';
 
 export const SEASON_KEY='north-drive.map.v1';
 export const MAPS=Object.freeze({
@@ -34,4 +35,9 @@ export function summerTerrain(s,offset){
  return t*(.32+.54*Math.cos(s*.043+offset*.135)+1.08*Math.sin(s*.015+offset*.083)+.58*Math.cos(s*.021-offset*.043));
 }
 export function roadForSeason(season){return season==='summer'?sampleSummerRoad:sampleRoad;}
-export function terrainForSeason(season){return season==='summer'?summerTerrain:terrainElevation;}
+function summerVehicleTerrain(s,o){
+ if(Math.abs(o)<3.25)return summerTerrain(s,o);
+ const crossing=crossingSite(Math.floor(s/CHUNK),sampleSummerRoad);
+ return crossing?crossingDriveHeight(crossing,s,o,summerTerrain,sampleSummerRoad):summerTerrain(s,o);
+}
+export function terrainForSeason(season){return season==='summer'?summerVehicleTerrain:terrainElevation;}

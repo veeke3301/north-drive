@@ -5,6 +5,7 @@ import {getSummerAssets,summerLandscape} from './summer-assets.js';
 import {addScenery} from './scenery.js';
 import {stopSite} from './route-stops.js';
 import {createSummerRoadPaint} from './summer-road-paint.js';
+import {addSummerCrossing,crossingChannel,crossingSite,crossingTerrain} from './summer-crossing.js';
 import {cultivated,farmlandMaterial,fieldCoordinates,fieldForTile} from './farmland.js';
 import {addRoadsidePond,openPondGround,pondRadius,pondShoreTint,pondSeamHeight,pondSite,pondTerrain} from './roadside-pond.js';
 
@@ -14,7 +15,7 @@ const col=(c)=>new T.Color(c);
 const palette={
  asphalt:col(0x74736d),wheel:col(0x4c4946),edge:col(0x786357),
  woods:col(0x476039),meadow:col(0x879853),field:col(0xaf9e59),
- row:col(0x887344),gravel:col(0x908679),reedBank:col(0x776b4d)
+ row:col(0x887344),gravel:col(0x908679),reedBank:col(0x776b4d),streamBank:col(0x827358)
 };
 const terrainMat=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.97,side:T.DoubleSide});
 const cropMat=farmlandMaterial(terrainMat);
@@ -30,7 +31,7 @@ const dummy=new T.Object3D();
 const rows=40;
 const roadCols=[-1,-.97,-.89,-.75,-.53,-.34,-.17,0,.17,.34,.53,.75,.89,.97,1];
 const vergeCols=[0,.34,.64,1,1.55,2.4,3.8,5.9,8.2,12,16,21,28,37,48,62,81,98];
-function ribbon(start,columns,isRoad,point,side=1,pond=null,ground=terrain,field=null){
+function ribbon(start,columns,isRoad,point,side=1,pond=null,ground=terrain,field=null,crossing=null){
  const coords=[],rgb=[],uv=[],indices=[],crop=[];
  const p=new T.Color(),stop=!isRoad&&side===1?stopSite(start/CHUNK,'summer'):null;
  function sample(s,col,h=road(s)){
@@ -63,6 +64,7 @@ function ribbon(start,columns,isRoad,point,side=1,pond=null,ground=terrain,field
        p.multiplyScalar(.91+.14*Math.sin(x*.721+s*.18)**2);
        p.lerp(palette.gravel,clamp(1.0-v*.68)*.85);
        if(pond)p.lerp(palette.reedBank,pondShoreTint(pond,s,x)*.76);
+       if(crossing)p.lerp(palette.streamBank,clamp((1.42-crossingChannel(crossing,s,x))/.42)*.74);
        if(stop){
          const path=clamp((4.3-Math.abs(s-stop.s))/1.5)*clamp((stop.verge+1.4-v)/.9);
          p.lerp(palette.gravel,path*.91);
@@ -105,15 +107,16 @@ function batch(group,geometry,mat,list,shadow=false){
 export function createSummerChunk(index,mobile,texture,pavement=summerRoadMaterial(texture)){
  const start=index*CHUNK,rng=seeded(index*1345+678),group=new T.Group(),summerAssets=getSummerAssets();
  const ox=road(start).x,oz=-start,pond=pondSite(index,'summer',road,terrain);
- const field=fieldForTile(index,road,summerLandscape);
- const ground=pond?(s,o,h)=>pondTerrain(pond,s,o,terrain,road,h):terrain;
+ const field=fieldForTile(index,road,summerLandscape),crossing=crossingSite(index,road);
+ const naturalGround=pond?(s,o,h)=>pondTerrain(pond,s,o,terrain,road,h):terrain;
+ const ground=crossing?(s,o,h)=>crossingTerrain(crossing,s,o,naturalGround,road,h):naturalGround;
  const point=(s,o,y,h=road(s))=>{const [x,v,z]=worldPoint(s,o,y,h);return [x-ox,v,z-oz];};
  const strip=ribbon(start,roadCols,true,point);strip.name=SUMMER_PAVEMENT;strip.material=pavement;group.add(strip);
  for(const side of [-1,1]){
    const basin=pond?.side===side?pond:null;
    // Refine only beyond the drivable verge and only for the affected tile.
    const cols=basin?[...vergeCols,32,40,44,52,56,60,67,72,76].sort((a,b)=>a-b):vergeCols;
-   group.add(ribbon(start,side<0?[...cols].reverse():cols,false,point,side,basin,ground,field?.side===side?field:null));
+   group.add(ribbon(start,side<0?[...cols].reverse():cols,false,point,side,basin,ground,field?.side===side?field:null,crossing));
  }
  const birch=[[],[]],pine=[],farBirch=[],farPine=[],grass=[],houses=[[],[],[]];
  const tones=[0xe8ecdc,0xf5ebd0,0xd7e3ce,0xdde8dd];
@@ -129,13 +132,13 @@ export function createSummerChunk(index,mobile,texture,pavement=summerRoadMateri
      const item=[...point(s,o,ground(s,o,h),h),wide,height,wide,yaw,tones[Math.floor(rng()*tones.length)]];
      const near=dist<(mobile?19:31);
      const cluster=rng()<.24+bio.grove*.61?(near?birch[rng()<.54?0:1]:farBirch):(near?pine:farPine);
-     if(openPondGround(pond,s,o)&&cultivated(field,s,o)<.61)cluster.push(item);
+     if(openPondGround(pond,s,o)&&cultivated(field,s,o)<.61&&crossingChannel(crossing,s,o)>1.18)cluster.push(item);
    }
    for(let j=0;j<(mobile?24:42);j++){
      const s=start+rng()*CHUNK,h=road(s),dist=1.15+rng()**2*9.5,o=side*(h.width*.5+dist);
      const a=.23+rng()*.50;
      const tuft=[...point(s,o,ground(s,o,h)-.025,h),a,a,a,rng()*TAU];
-     if(cultivated(field,s,o)<.80)grass.push(tuft);
+     if(cultivated(field,s,o)<.80&&crossingChannel(crossing,s,o)>1.0)grass.push(tuft);
    }
    for(const at of [15,43,69]){
      const s=start+at,bio=summerLandscape(s,side);
@@ -144,7 +147,7 @@ export function createSummerChunk(index,mobile,texture,pavement=summerRoadMateri
      if(!(index>=0&&index<=1&&side===1&&at!==15) && (bio.villageStrength<.72 || rng()<.5))continue;
      const h=road(s),o=side*(h.width*.5+7.5+rng()*3.2);
      const yaw=h.heading-side*Math.PI*.51;
-     houses[((at+index*2)%3+3)%3].push([...point(s,o,ground(s,o,h)-.07,h),1,1,1,yaw]);
+     if(crossingChannel(crossing,s,o)>1.46)houses[((at+index*2)%3+3)%3].push([...point(s,o,ground(s,o,h)-.07,h),1,1,1,yaw]);
    }
  }
  birch.forEach((v,i)=>batch(group,summerAssets.birch[i],natural,v,!mobile));
@@ -156,5 +159,6 @@ export function createSummerChunk(index,mobile,texture,pavement=summerRoadMateri
  group.add(createSummerRoadPaint(start,road,point));
  addScenery({group,index,mobile,point,road,terrain:ground,pond,season:'summer'});
  addRoadsidePond({group,pond,mobile,point,road,terrain:ground});
+ addSummerCrossing({group,crossing,mobile,point,road});
  return group;
 }
