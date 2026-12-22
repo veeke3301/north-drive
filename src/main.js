@@ -18,6 +18,7 @@ import {MAPS,normalizeSeason,readSeason,writeSeason} from './season.js';
 import {roadForWetMode} from './wet-road.js';
 import {dryFogAvailable} from './dry-fog.js';
 import {DEFAULT_PREFERENCES,normalizePreferences,readPreferences,writePreferences,qualityProfile} from './preferences.js';
+import {assignDrivingKey,DEFAULT_DRIVE_KEYS,DRIVE_ACTION_NAMES,drivingKeyMap,keyTitle} from './drive-keys.js';
 import {initPwa} from './pwa.js';
 import {bindPhotoCapture,photoFilename} from './photo-capture.js';
 import {getVehicle,VEHICLES} from './vehicles.js';
@@ -47,7 +48,10 @@ let camera=normalizeCameraView(getSetting('camera','chase')),muted=getSetting('m
 let view, frameId, last=performance.now(), elapsed=0, accumulator=0, uiLast=-1, audioLast=0, lost=false;
 let wheelPointer=null,wheelAim=0,wheelValue=0;
 const wheel=ui['touch-wheel'],settings=ui['settings-dialog'];
-const keys={KeyW:'throttle',ArrowUp:'throttle',KeyS:'brake',ArrowDown:'brake',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'handbrake'};
+let keys=drivingKeyMap(prefs.driveKeys),bindTarget=null;
+const keybind=by('drive-keys'),keybindStatus=by('keybind-status');
+const bindButtons=[...keybind.querySelectorAll('[data-drive-bind]')];
+const keyHints=[...document.querySelectorAll('[data-drive-hint]')];
 const STEP=1/120,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const turnLimit=1.99;
 const garageIds=['garage-panel','garage-orbit','garage-back','garage-zoom-in','garage-zoom-out','garage-vehicles',
@@ -283,7 +287,22 @@ function syncView(){
  ui['setting-muted'].checked=muted;
  audio.setMuted(muted);
 }
+function refreshKeyBindings(){
+ keys=drivingKeyMap(prefs.driveKeys);
+ for(const b of bindButtons){
+   const action=b.dataset.driveBind,title=keyTitle(prefs.driveKeys[action]),armed=bindTarget===b;
+   b.querySelector('kbd').textContent=armed?'Нажмите клавишу':title;
+   b.setAttribute('aria-label',DRIVE_ACTION_NAMES[action]+': '+title+(armed?' (ожидание клавиши)':''));
+   b.setAttribute('aria-pressed',String(armed));
+ }
+ for(const hint of keyHints)hint.textContent=keyTitle(prefs.driveKeys[hint.dataset.driveHint]);
+}
+function cancelKeyBinding(message=''){
+ if(!bindTarget)return;
+ bindTarget=null;keybindStatus.textContent=message;refreshKeyBindings();
+}
 function applyPreferences(){
+ refreshKeyBindings();
  ui.drive.dataset.quality=prefs.quality;
  ui.drive.dataset.qualityProfile=qualityProfile(prefs.quality,mobile).key;
  ui.drive.dataset.touchMode=prefs.touchMode;
@@ -462,6 +481,7 @@ function toggleMute(){
 }
 
 function activeTab(tab,focus=false){
+ if(tab.id!=='tab-controls')cancelKeyBinding();
  for(const t of tabs){
    const selected=t===tab;
    t.setAttribute('aria-selected',String(selected));t.tabIndex=selected?0:-1;
@@ -484,6 +504,7 @@ function openSettings(trigger){
  show('settings');settings.querySelector('[aria-selected=true]').focus({preventScroll:true});
 }
 function finishSettings(){
+ cancelKeyBinding();
  skyClock.commit();
  if(state==='settings')show(returnState);
  settingsTrigger?.focus({preventScroll:true});settingsTrigger=null;
@@ -499,8 +520,42 @@ ui['settings-close'].addEventListener('click',closeSettings);
 ui['menu-settings'].addEventListener('click',e=>openSettings(e.currentTarget));
 ui['pause-settings'].addEventListener('click',e=>openSettings(e.currentTarget));
 ui['settings-reset'].addEventListener('click',()=>{
+ cancelKeyBinding();keybindStatus.textContent='';
  release();prefs={...DEFAULT_PREFERENCES};applyPreferences();setMute(false);skyClock.reset();persistPreferences();
 });
+keybind.addEventListener('toggle',()=>{if(!keybind.open)cancelKeyBinding();});
+by('keybind-reset').addEventListener('click',()=>{
+ cancelKeyBinding();release();
+ prefs={...prefs,driveKeys:DEFAULT_DRIVE_KEYS};
+ applyPreferences();persistPreferences();
+ keybindStatus.textContent='Восстановлены стандартные клавиши.';
+});
+for(const button of bindButtons){
+ button.addEventListener('click',()=>{
+   if(state!=='settings'||!keybind.open)return;
+   if(bindTarget===button){cancelKeyBinding('Назначение отменено.');return;}
+   button.focus({preventScroll:true});bindTarget=button;
+   keybindStatus.textContent='Нажмите новую клавишу. Esc — отмена.';
+   refreshKeyBindings();
+ });
+ button.addEventListener('blur',()=>{if(bindTarget===button)cancelKeyBinding();});
+ button.addEventListener('keydown',e=>{
+   if(state!=='settings'||bindTarget!==button)return;
+   if(e.key==='Tab'){cancelKeyBinding();return;}
+   if(e.key==='Escape'){
+     e.preventDefault();e.stopPropagation();cancelKeyBinding('Назначение отменено.');return;
+   }
+   // Do not swallow OS/browser shortcuts even while capture is waiting.
+   if(!e.altKey&&!e.ctrlKey&&!e.metaKey){e.preventDefault();e.stopPropagation();}
+   if(e.repeat)return;
+   const action=button.dataset.driveBind;
+   const result=assignDrivingKey(prefs.driveKeys,action,e);
+   if(result.error){keybindStatus.textContent=result.error;return;}
+   cancelKeyBinding();release();
+   prefs={...prefs,driveKeys:result.keys};applyPreferences();persistPreferences();
+   keybindStatus.textContent=DRIVE_ACTION_NAMES[action]+': '+keyTitle(result.keys[action])+'.';
+ });
+}
 ui['setting-muted'].addEventListener('change',e=>setMute(e.currentTarget.checked));
 for(const f of fields)f.addEventListener('input',()=>{
  const key=f.dataset.pref,value=f.type==='checkbox'?f.checked:f.type==='range'?f.valueAsNumber:f.value;
@@ -552,6 +607,7 @@ window.addEventListener('keyup',e=>{held.delete(e.code);});
 bindDriveInterruptions(window,document,()=>{
  // Do not steal focus from the destination window. Getting focus back is
  // not consent to unpause; the driver's Resume button/Escape still works.
+ cancelKeyBinding();
  if(state==='driving')show('paused');else release();
  if(state==='garage'&&engine){engine=false;syncGarage();audio.setActive(false);}
 });

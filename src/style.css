@@ -145,6 +145,14 @@ kbd{font:650 10px system-ui;display:inline-block;padding:1px 4px;margin-right:2p
 .range-control{display:flex;align-items:center;gap:6px;width:186px;max-width:44%;}
 .range-control input{width:calc(100% - 35px);min-height:30px;margin:0;}
 .range-control output{font-size:11px;font-variant-numeric:tabular-nums;color:#f5c8ad;min-width:31px;text-align:right;}
+#drive-keys{padding:10px 0 6px;border-top:1px solid #c7d8e526;font-size:13px;}
+#drive-keys summary{cursor:pointer;min-height:44px;padding:12px 0;font-weight:720;}
+#drive-keys p{padding:0;margin:3px 0 9px;color:#bdcddd;font-size:11px;line-height:1.35;}
+.keybind-list>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 0 3px 10px;}
+.keybind-list button,#keybind-reset{min-height:44px;min-width:84px;font-size:12px;padding:5px 8px;white-space:nowrap;}
+.keybind-list button[aria-pressed=true]{border-color:#ffc09a;background:#795348cf;}
+.keybind-list button kbd{background:none;border:0;margin:0;padding:0;font:inherit;}
+#drive-keys #keybind-status{min-height:15px;margin-top:8px;color:#f5c8ad;}
 .settings-footer{display:flex;justify-content:space-between;align-items:center;gap:7px;padding:10px 23px 16px;border-top:1px solid #c7d8e529;}
 .settings-footer p{margin:0;font-size:11px;color:#bdcddd;line-height:1.24;}
 .settings-footer #settings-reset{min-height:34px;padding:4px 7px;border-radius:8px;font-size:10px;white-space:nowrap;}

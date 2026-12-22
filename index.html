@@ -185,6 +185,18 @@
        <label class="setting-row range-row" for="setting-touch-size"><span><strong>Размер сенсорных кнопок</strong><small>Педали, поворот и передачи. На узком экране размер ограничен.</small></span><span class="range-control"><input id="setting-touch-size" type="range" min="80" max="125" step="5" data-pref="touchSize" /><output id="out-touchSize" aria-hidden="true">100%</output></span></label>
        <label class="setting-row range-row" for="setting-touch-opacity"><span><strong>Непрозрачность кнопок</strong><small>Меняет только стекло и рамку; надписи остаются чёткими.</small></span><span class="range-control"><input id="setting-touch-opacity" type="range" min="70" max="100" step="5" data-pref="touchOpacity" /><output id="out-touchOpacity" aria-hidden="true">100%</output></span></label>
        <label id="setting-haptics-row" class="setting-row toggle-row" for="setting-haptics" hidden><span><strong>Вибрация</strong><small>Короткий отклик при касании.</small></span><input id="setting-haptics" type="checkbox" data-pref="haptics" /></label>
+       <details id="drive-keys"><summary>Клавиши на компьютере</summary>
+        <p>Выберите действие и нажмите букву, цифру или пробел. Стрелки остаются дополнительным управлением.</p>
+        <div class="keybind-list">
+         <div><span>Газ</span><button class="glass" type="button" data-drive-bind="throttle"><kbd>W</kbd></button></div>
+         <div><span>Тормоз / задний ход</span><button class="glass" type="button" data-drive-bind="brake"><kbd>S</kbd></button></div>
+         <div><span>Поворот влево</span><button class="glass" type="button" data-drive-bind="left"><kbd>A</kbd></button></div>
+         <div><span>Поворот вправо</span><button class="glass" type="button" data-drive-bind="right"><kbd>D</kbd></button></div>
+         <div><span>Ручник</span><button class="glass" type="button" data-drive-bind="handbrake"><kbd>Пробел</kbd></button></div>
+        </div>
+        <p id="keybind-status" role="status" aria-live="polite"></p>
+        <button id="keybind-reset" class="glass" type="button">Сбросить клавиши</button>
+       </details>
       </section>
       <section id="panel-camera" role="tabpanel" aria-labelledby="tab-camera" tabindex="0" hidden>
        <label class="setting-row range-row" for="setting-cockpit-fov"><span><strong>Поле зрения в салоне</strong><small>100% — штатный угол. Меньше — крупнее дорога и приборы.</small></span><span class="range-control"><input id="setting-cockpit-fov" type="range" min="85" max="100" step="5" data-pref="cockpitFov" /><output id="out-cockpitFov" aria-hidden="true">100%</output></span></label>
@@ -195,7 +207,7 @@
     </div>
    </dialog>
    <div id="unsupported" class="overlay" hidden><section class="pane"><h2 id="graphics-message-title">3D недоступно</h2><p id="graphics-message-detail" role="status">Для запуска нужен браузер с WebGL&nbsp;2 и включённым аппаратным ускорением.</p><button id="retry" class="action" type="button">ПОВТОРИТЬ</button></section></div>
-   <footer id="hints"><span><kbd>W</kbd> газ</span><span><kbd>A</kbd><kbd>D</kbd> руль</span><span><kbd>S</kbd> тормоз / назад</span><span><kbd>Пробел</kbd> ручник</span><span><kbd>C</kbd> камера</span><span><kbd>L</kbd> фары</span><span><kbd>R</kbd> на дорогу</span><span id="manual-hints" hidden><kbd>Shift</kbd> выше <kbd>Ctrl</kbd> ниже</span></footer>
+   <footer id="hints"><span><kbd data-drive-hint="throttle">W</kbd> газ</span><span><kbd data-drive-hint="left">A</kbd><kbd data-drive-hint="right">D</kbd> руль</span><span><kbd data-drive-hint="brake">S</kbd> тормоз / назад</span><span><kbd data-drive-hint="handbrake">Пробел</kbd> ручник</span><span><kbd>C</kbd> камера</span><span><kbd>L</kbd> фары</span><span><kbd>R</kbd> на дорогу</span><span id="manual-hints" hidden><kbd>Shift</kbd> выше <kbd>Ctrl</kbd> ниже</span></footer>
    <noscript>Для запуска NORTH DRIVE включите JavaScript.</noscript>
   </main>
   <script type="module" src="/src/main.js"></script>
