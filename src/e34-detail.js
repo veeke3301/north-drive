@@ -1,3 +1,4 @@
+import {makeE34RearFascia} from './e34-rear-fascia.js';
 import {makeSignalLenses,signalLens} from './turn-signals.js';
 import * as T from 'three';
 
@@ -9,11 +10,10 @@ const grille=coat(0x15191c,.15,.61), fins=coat(0x3c474c,.38,.48), bumper=coat(0x
 const chrome=coat(0xabb3b4,.79,.27), smoked=coat(0x334049,.39,.35);
 const trim=coat(0x454d55,.31,.52), reflector=coat(0x7d919b,.74,.27);
 const red=coat(0xa41f25,.21,.38,0xe3161c);
-const redLight=red;
-const amber=coat(0xb9672c,.24,.31,0xb36a24), clear=coat(0xb8c5c7,.44,.30);
+const amber=coat(0xb9672c,.24,.31,0xb36a24);
 const lensLow=coat(0xd0d5cf,.31,.25,0xffdbad),lensHigh=coat(0xb0c3c4,.34,.30,0xf5ebce), fog=coat(0xa5aaa0,.26,.33,0xffd49a);
 const darkLens=coat(0x6b7b7f,.36,.25),plate=coat(0xd5d3c7,.19,.56);
-const trimTip=grille,darkGap=grille;
+const darkGap=grille;
 const mix=(x,y,n)=>x+(y-x)*n;
 
 export const E34_EXT_REFERENCES=Object.freeze({
@@ -87,23 +87,14 @@ export function e34Fascia(c,paint,api){
      items.push(makeRod(q(x,.443,-1,.026),q(x,.487,-1,.026),.0032,.0052,reflector));
    }
 
-   const tail=[[.305,.656],[.938,.666],[.982,.685],[.988,.791],[.956,.829],[.318,.816]];
-   items.push(facade(c,tail,1,grille,side,.009));
-   // Red center/trailing cells under the upper amber/clear band and a black separator.
-   items.push(facade(c,[[.317,.669],[.941,.680],[.968,.700],[.972,.756],[.314,.751]],1,red,side,.017),
-     facade(c,[[.335,.688],[.934,.695],[.942,.721],[.333,.719]],1,redLight,side,.022),
-     facade(c,[[.649,.767],[.972,.777],[.964,.815],[.656,.812]],1,signalLens(signals,side),side,.022),
-     facade(c,[[.324,.762],[.623,.769],[.628,.809],[.324,.808]],1,clear,side,.022));
-   for(const y of [.689,.735,.758]){
-     items.push(line([[.318*side,y],[.963*side,y+.006]],1,.030,trimTip,.0031,.006));
-   }
+
  }
  // Continuous impact rub strips; dark intake and matching basement lip.
  for(const d of [-1,1]){
    const y=d<0?.637:.599;
    items.push(facade(c,chamfer(0,y,.961,d<0?.020:.022,.19),d,bumper,1,.022));
-   items.push(facade(c,chamfer(0,d<0?.553:.738,.302,d<0?.055:.061,.22),d,grille,1,.015),
-     facade(c,chamfer(0,d<0?.553:.738,.272,d<0?.045:.048,.12),d,plate,1,.027));
+   if(d<0)items.push(facade(c,chamfer(0,.553,.302,.055,.22),-1,grille,1,.015),
+     facade(c,chamfer(0,.553,.272,.045,.12),-1,plate,1,.027));
  }
  items.push(facade(c,chamfer(0,.448,.576,.068,.20),-1,grille,1,.010),
    facade(c,chamfer(0,.368,.782,.025,.17),-1,trim,1,.014),
@@ -112,7 +103,7 @@ export function e34Fascia(c,paint,api){
    const y=.408+j*.019;
    items.push(line([[-.55,y],[-.26,y],[0,y],[.26,y],[.55,y]],-1,.019,fins,.007,.009));
  }
- items.push(line([[-.906,.844],[-.55,.855],[0,.852],[.55,.855],[.906,.844]],1,.008,darkGap,.008,.007));
+ items.push(...makeE34RearFascia(c,paint,{seal:grille,red,bumper,plate,signal:s=>signalLens(signals,s)},api));
  // Two actual hollow exhaust tips on the left, placed underneath the rear apron.
  const tailZ=c.rearZ-.059;
  for(const x of [-.675,-.606]){

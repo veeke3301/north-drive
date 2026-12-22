@@ -135,7 +135,9 @@ function e34Inset(y,u,front){
  }
  const lights=easing((y-.657)/.032)*(1-easing((y-.826)/.041));
  const bar=easing((y-.536)/.022)*(1-easing((y-.634)/.026));
- return -(.029*lights+.033*bar)*fade;
+ // Stamped plate well lives below the taller centre of the E34 boot lid.
+ const plate=(1-easing((Math.abs(u)-.31)/.054))*easing((y-.601)/.025)*(1-easing((y-.720)/.022));
+ return -(.029*lights+.033*bar+.026*plate)*fade;
 }
 function bodyGeometry(c,paint){
  const points=[],indices=[];
@@ -609,7 +611,7 @@ export function makeGarageModel(id) {
  if(!spec)throw new RangeError('Unknown vehicle geometry');
  const c={...spec,design:style[id]};
  const car=new T.Group(), paint=vehiclePaint(0xa6a6a6), roll=wheels(c);
- const front=id==='w212'?w212Fascia(c,paint,{facePt,sideAt,sweptAt,linePath,shell}):id==='e34'?e34Fascia(c,paint,{facade,facePt,shell,linePath,makeRod,mesh}):
+ const front=id==='w212'?w212Fascia(c,paint,{facePt,sideAt,sweptAt,linePath,shell}):id==='e34'?e34Fascia(c,paint,{facade,facePt,sideAt,sweptAt,shell,linePath,makeRod,mesh}):
    id==='f90'?f90Fascia(c,paint,{facade,facePt,linePath,makeRod,mesh}):
    id==='jzx100'?jzx100Fascia(c,paint,{facade,facePt,linePath,mesh}):
    id==='priora'?prioraFascia(c,paint,{facade,facePt,linePath,shell,sideAt,sweptAt,materials}):fascia(c,paint);

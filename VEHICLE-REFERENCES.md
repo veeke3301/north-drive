@@ -52,6 +52,15 @@
 - [Передняя часть](https://commons.wikimedia.org/wiki/File:Mercedes-Benz_E_63_AMG_S_4MATIC_(W_212,_Facelift)_%E2%80%93_Frontansicht,_5._Juli_2014,_D%C3%BCsseldorf.jpg) и [задняя часть](https://commons.wikimedia.org/wiki/File:Mercedes-Benz_E_63_AMG_S_4MATIC_(W_212,_Facelift)_%E2%80%93_Heckansicht,_5._Juli_2014,_D%C3%BCsseldorf.jpg), M 93 / Wikimedia Commons, [CC BY-SA 3.0 DE](https://creativecommons.org/licenses/by-sa/3.0/de/). По снимкам сверялись пропорции цельных блок-фар, оконных проёмов, бамперов, двойных спиц и фонарей.
 - Исходные фотографии, текстуры и готовые 3D-модели не включены в проект. Кузов, остекление и детали созданы программно. Контуры, свесы и колея остаются приближениями; это не заводская CAD-модель.
 
+### BMW M5 E34: задние фонари и крышка багажника
+
+[Фотография седана в проспекте BMW M5 1992 года, стр. 4](https://autocatalogarchive.com/wp-content/uploads/2016/07/BMW-M5-1992.pdf#page=4),
+[описание версии 3.8 / 340 PS у BMW Group Classic](https://www.bmwgroup-classic.com/en/models/bmw-classics/product-description-page.ad-1525-1.bmw-m5-e34-340-hp.html).
+Собственная объёмная геометрия передаёт узкую верхнюю янтарную секцию на
+крыле, нижний красный блок на крышке, изгиб оптики за угол кузова и
+нишу под номером. Номер вымышленный, штрихи построены в коде. Изображения
+BMW не входят в сборку. Это визуальная сверка, не скан кузова или фонарей.
+
 ### BMW M5 E34: приборная панель и верх торпеды
 
 Для седана в игре взят ориентир MY1992, 3.8 и 340 PS. Форма обрамления,
