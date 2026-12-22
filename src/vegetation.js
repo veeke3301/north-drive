@@ -121,6 +121,32 @@ export function growWinterSpruce(seed,far=false){
  geo.userData={kind:'winter-spruce',far,primary,secondary};return geo;
 }
 
+// Under-canopy trees merge into a distant, backlit forest mass. Four
+// staggered courses of wide branch fans leave irregular slivers of sky;
+// only the upper ridge carries subdued frost. This is rigid 3D geometry,
+// not camera-facing cards (no billboard rotation/sorting as the car moves).
+export function growWinterSpruceDepth(seed){
+ const rng=seeded(seed),g=builder(),spin=rng()*TAU;
+ const bx=(rng()-.5)*.062,bz=(rng()-.5)*.075;
+ const at=y=>[bx*y+.012*Math.sin(5.1*y)*y,y,bz*y];
+ stem(g,[0,.36,.78,.982].map(at),[.019,.011,.006,.0012],3,(i,j)=>spruceBark.clone().multiplyScalar(.69+.08*j));
+ const levels=[.24,.43,.62,.80];
+ for(let l=0;l<levels.length;l++){
+   const h=levels[l]+(rng()-.50)*.059;
+   for(let k=0;k<3;k++){
+     const a=spin+l*2.4+k*TAU/3+(rng()-.50)*.66;
+     const y=h+(rng()-.5)*.146;
+     const len=(.053+.271*(1-y)**.78)*(.76+.39*rng());
+     const frost=.14+.28*rng();
+     bough(g,at(y),a,len,len*(.42+.14*rng()),.035+.058*(1-y),
+       .014+.032*rng(),.018+.032*(1-y),.05+.19*rng(),frost,rng()-.5,true,true);
+   }
+ }
+ bough(g,at(.82),spin+.93,.061,.031,-.155,.045,.019,.15,.38,.16,true,true);
+ const geo=g.finish();
+ geo.userData={kind:'winter-spruce-depth'};return geo;
+}
+
 function birch(seed,far=false){
  const rng=seeded(seed),g=builder();
  const milk=c(0xc9d2ce),warm=c(0x8c9290),dark=c(0x344044),twig=c(0x515c59);
@@ -173,6 +199,7 @@ function brush(seed){
 export const vegetation = {
  spruce:[growWinterSpruce(884),growWinterSpruce(392),growWinterSpruce(51)],
  spruceFar:growWinterSpruce(97,true),
+ spruceDepth:growWinterSpruceDepth(651),
  birch:[birch(21),birch(699)],
  birchFar:birch(89,true),
  brush:brush(954),

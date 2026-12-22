@@ -1,3 +1,4 @@
+import {makeE34QuarterPillar} from './e34-quarter-pillar.js';
 import {vehiclePaint} from './reflections.js';
 import {w212Depth,w212Fascia,w212Panels,w212Greenhouse,W212_EXT_REFERENCES} from './w212-detail.js';
 import * as T from 'three';
@@ -309,6 +310,9 @@ function greenhouse(c,paint){
      const prior=upper(kink-.028),base=lower(kink-.028);
      parts.push(shell([...base,...prior,...high,...mid,...bel],[0,1,3,1,2,3,0,3,4],backGlass,'hofmeister-quarter-panekink'));
      parts.push(linePath([prior,high,mid,bel],.021,.020,paint),makeRod(base,prior,.014,.017,materials.trim));
+     parts.push(makeE34QuarterPillar(c,sign,paint,{
+       windowEdge:[upper(kink),high,mid,bel],rearUpper:e,rearFoot:f,zAt,topPoint,shell,
+     }));
    }
    const sets=[[w0,lerp(w0,w1,.57),w1,lerp(w1,w2,.53),w2-.008],
       [w2+.008,lerp(w2,w3,.60),w3,lerp(w3,kink,.55),kink]];

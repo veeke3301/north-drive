@@ -1,3 +1,4 @@
+import {addWinterCreek,winterCreekSite,winterCreekGround,winterCreekDriveHeight} from './winter-creek.js';
 import {addRuralUtilityLines} from './rural-utility-lines.js';
 import {addRoutePanel} from './route-panels.js';
 import {applyTurnSignals,readTurnSignals} from './turn-signals.js';
@@ -10,6 +11,7 @@ import {makeHoodCamera} from './hood-camera.js';
 import * as T from 'three';
 import {CHUNK,sampleRoad,worldPoint,terrainElevation,seeded} from './road.js';
 import {vegetation,winterBiome} from './vegetation.js';
+import {planWinterForestDepth,useWinterForestDepth,winterForestDepthAllowed} from './winter-forest-depth.js';
 import {normalizePreferences,qualityProfile} from './preferences.js';
 import {makeGarageModel,setWheelStyle} from './garage-models.js';
 import {makeCabin} from './cabins.js';
@@ -143,7 +145,8 @@ function instances(geometry,material,list,shadow=false) {
 function createChunk(i,mobile,winterLanterns){
  const rng=seeded(i*237+618),start=i*CHUNK,group=new T.Group();
  const [ox,oz]=chunkOrigin(i),pond=pondSite(i,'winter',sampleRoad,terrainElevation);
- const groundAt=pond?(s,o,h)=>pondTerrain(pond,s,o,terrainElevation,sampleRoad,h):terrainElevation;
+ const creek=winterCreekSite(i);
+ const groundAt=creek?(s,o,h)=>winterCreekGround(creek,s,o,terrainElevation,h):pond?(s,o,h)=>pondTerrain(pond,s,o,terrainElevation,sampleRoad,h):terrainElevation;
  const point=(s,o,y,h)=>{const a=worldPoint(s,o,y,h);return [a[0]-ox,a[1],a[2]-oz];};
  group.add(ribbon(start,40,[-1,-.89,-.75,-.60,-.45,-.30,-.16,0,.16,.30,.45,.60,.75,.89,1],'road',asphalt,point));
  const half=[.000001,.7,1.3,1.8,2.4,3.2,4.2,6,9,13,19,29,43,61,88];
@@ -153,12 +156,13 @@ function createChunk(i,mobile,winterLanterns){
    group.add(ribbon(start,40,side<0?cols.map(x=>-x).reverse():cols,'snow',ground,point,basin,groundAt,side<0?half.map(x=>-x).reverse():half));
  }
 
- const spruce=[[],[],[]], birch=[[],[]], ferns=[], farSpruce=[], farBirch=[];
+ const spruce=[[],[],[]], birch=[[],[]], ferns=[], farSpruce=[], farBirch=[], spruceDepth=[], occupied=[];
+ const depthAllowed=winterForestDepthAllowed(i,pond);
  const marks=[],poles=[];
  const softMin=mobile?27:34,detailRadius=mobile?23:35;
  const attempts=mobile?52:85;
  for(let side of [-1,1]){
-   const placements=[];
+   const placements=[];occupied.push(placements);
    for(let j=0;j<attempts;j++){
      const s=start+rng()*CHUNK,h=sampleRoad(s),xsample=rng(),biome=winterBiome(s,side);
      const clustered=.72+.35*Math.sin(s*.155+xsample*12+side*.6);
@@ -180,7 +184,10 @@ function createChunk(i,mobile,winterLanterns){
        if(openPondGround(pond,s,offset))(near?birch[type]:farBirch).push([x,y,z,width,height,width,yaw,tint,lean]);
      } else {
        const t=Math.floor(rng()*3), r=height*(.73+rng()*.61);
-       if(openPondGround(pond,s,offset))(near?spruce[t]:farSpruce).push([x,y,z,r,height,r,yaw,tint,lean]);
+       if(openPondGround(pond,s,offset)){
+         const batch=near?spruce[t]:useWinterForestDepth(dist,biome,depthAllowed)?spruceDepth:farSpruce;
+         batch.push([x,y,z,r,height,r,yaw,tint,lean]);
+       }
      }
    }
    for(let j=0;j<(mobile?27:49);j++){
@@ -191,6 +198,11 @@ function createChunk(i,mobile,winterLanterns){
      const plume=[x,y,z,height*(.8+rng()),height,height*.88,rng()*TAU,undefined,-.10+rng()*.22];
      if(openPondGround(pond,s,o))ferns.push(plume);
    }
+ }
+ for(const item of planWinterForestDepth({index:i,mobile,allowed:depthAllowed,occupied})){
+   const {s,offset,h,height,width,yaw,tint,lean}=item;
+   const [x,y,z]=point(s,offset,groundAt(s,offset,h)-.02,h);
+   spruceDepth.push([x,y,z,width,height,width,yaw,tint,lean]);
  }
  for(let d=0;d<CHUNK;d+=8){
    const s=start+d+2.25,h=sampleRoad(s),p=point(s,0,.025,h);
@@ -209,6 +221,7 @@ function createChunk(i,mobile,winterLanterns){
    ...vegetation.spruce.map((g,n)=>instances(g,foliageMat,spruce[n],true)),
    ...vegetation.birch.map((g,n)=>instances(g,foliageMat,birch[n],true)),
    instances(vegetation.spruceFar,foliageMat,farSpruce),
+   instances(vegetation.spruceDepth,foliageMat,spruceDepth),
    instances(vegetation.birchFar,foliageMat,farBirch),
    instances(vegetation.brush,brushMat,ferns),
    instances(box,paint,marks),instances(box,silver,poles),
@@ -222,6 +235,7 @@ function createChunk(i,mobile,winterLanterns){
  addWinterHomestead({group,index:i,point,terrain:groundAt,surfaces:group.children.slice(1,3)});
  addRuralUtilityLines({group,index:i,season:'winter',road:sampleRoad,terrain:terrainElevation,point,
    trees:[...vegetation.spruce,...vegetation.birch,vegetation.spruceFar,vegetation.birchFar]});
+ if(creek)addWinterCreek({group,c:creek,mobile,point});
  return group;
 }
 
@@ -480,8 +494,6 @@ export function createView(canvas,options={}){
    garageView=null;
    const beam=appliedBeam=driveHeadlightStrength(menu?'auto':driveHeadlights,lightClock.beam);
    carLights(beam>0,false,beam);applyTurnSignals(rig.signalLenses,menu?0:turnSignals);
-   const h=activeRoad(state.s), rise=activeTerrain(state.s,state.offset);
-   let [x,y,z]=worldPoint(state.s,state.offset,rise,h);
    const plan=planChunkWindow(state.s,state.v,chunks,mobile,originIndex);
    lastPlan=plan;
    for(const j of plan.evict)removeTile(j);
@@ -501,7 +513,9 @@ export function createView(canvas,options={}){
      chunks.set(j,{group,x:cx,z:cz});
      scene.add(group);
    }
-   x-=originX;z-=originZ;
+   const h=activeRoad(state.s),creek=season==='winter'&&Math.abs(state.offset)>h.width*.5+.52?chunks.get(plan.index)?.group.userData.winterCreek:null;
+   const rise=creek?winterCreekDriveHeight(creek,state.s,state.offset,activeTerrain,h):activeTerrain(state.s,state.offset);
+   let [x,y,z]=worldPoint(state.s,state.offset,rise,h);x-=originX;z-=originZ;
    const yaw=h.heading-state.yaw;
    heading.set(-Math.sin(yaw),0,-Math.cos(yaw));right.set(Math.cos(yaw),0,-Math.sin(yaw));
    rover.set(x,y+.012,z);
