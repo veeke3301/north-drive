@@ -6,6 +6,7 @@ import {addScenery} from './scenery.js';
 import {stopSite} from './route-stops.js';
 import {createSummerRoadPaint} from './summer-road-paint.js';
 import {addSummerCrossing,crossingChannel,crossingSite,crossingTerrain} from './summer-crossing.js';
+import {addSummerFieldAccess} from './summer-field-access.js';
 import {cultivated,farmlandMaterial,fieldCoordinates,fieldForTile} from './farmland.js';
 import {addRoadsidePond,openPondGround,pondRadius,pondShoreTint,pondSeamHeight,pondSite,pondTerrain} from './roadside-pond.js';
 
@@ -160,5 +161,6 @@ export function createSummerChunk(index,mobile,texture,pavement=summerRoadMateri
  addScenery({group,index,mobile,point,road,terrain:ground,pond,season:'summer'});
  addRoadsidePond({group,pond,mobile,point,road,terrain:ground});
  addSummerCrossing({group,crossing,mobile,point,road});
+ if(index===16)addSummerFieldAccess({group,index,field,road,terrain:ground,point,surfaces:group.children.slice(1,3),vegetation:[...summerAssets.birch,summerAssets.pine,summerAssets.birchFar,summerAssets.pineFar,summerAssets.grass]});
  return group;
 }
