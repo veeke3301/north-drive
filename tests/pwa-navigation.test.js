@@ -9,7 +9,7 @@ const source=(await readFile(new URL('../pwa/sw.template.js',import.meta.url),'u
  .replace('__NORTH_DRIVE_PRECACHE__','["index.html"]')
  .replace('__NORTH_DRIVE_OPTIONAL__','[]');
 
-function worker({status=200,offline=false,cached=true,brokenCache=false}={}){
+function worker({status=200,offline=false,cached=true,brokenCache=false,html=false,body='fresh response'}={}){
  const listeners={},log=[];
  runInNewContext(source,{
    self:{registration:{scope},addEventListener:(type,fn)=>{listeners[type]=fn;}},
@@ -19,7 +19,7 @@ function worker({status=200,offline=false,cached=true,brokenCache=false}={}){
      return cached?new Response('saved build'):undefined;
    }})},
    fetch:async()=>{
-     log.push('network');if(offline)throw Error('offline');return new Response('fresh response',{status});
+     log.push('network');if(offline)throw Error('offline');return new Response(body,{status,headers:html?{'Content-Type':'text/html; charset=utf-8'}:{}});
    },
    URL,Response,
  });
@@ -29,7 +29,7 @@ function worker({status=200,offline=false,cached=true,brokenCache=false}={}){
  }};
 }
 
-test('launch uses complete cached build only when offline or server returned 5xx',async()=>{
+test('offline and transient server errors use the complete cached build; real errors stay intact',async()=>{
  for(const failure of [{status:503},{status:500},{offline:true}]){
    const w=worker(failure);
    const response=await w.navigate('index.html?from=home');
@@ -54,4 +54,20 @@ test('missing cache preserves server error and worker does not claim non-entry n
  assert.equal(w.navigate('health'),undefined);
  assert.equal(w.navigate('', 'POST'),undefined);
  assert.equal(w.navigate('/elsewhere/'),undefined);
+});
+
+test('online navigation does not mix a new HTML shell with the active cached build',async()=>{
+ const mixed=worker({html:true,body:'next version'});
+ assert.equal(await (await mixed.navigate('')).text(),'saved build');
+ assert.deepEqual(mixed.log,['network','cache']);
+ const matching=worker({html:true,body:'saved build'});
+ assert.equal(await (await matching.navigate('')).text(),'saved build');
+ assert.deepEqual(matching.log,['network','cache']);
+ for(const unavailable of [{cached:false},{brokenCache:true}]){
+   const w=worker({html:true,...unavailable});
+   assert.equal(await (await w.navigate('')).text(),'fresh response');
+ }
+ const missing=worker({html:true,status:404});
+ assert.equal((await missing.navigate('')).status,404);
+ assert.deepEqual(missing.log,['network']);
 });

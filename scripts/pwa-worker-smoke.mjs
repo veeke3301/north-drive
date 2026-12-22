@@ -24,6 +24,7 @@ const server=createServer(async (req,res)=>{
  if(!online){req.socket.destroy();return;}
  try {
   const name=new URL(req.url,'http://127.0.0.1').pathname;
+  if(name==='/pwa-activation-probe/'){res.writeHead(200,{'Content-Type':'text/html'}).end('<title>QA outside worker scope</title>');return;}
   if(!name.startsWith('/north-drive/')){res.writeHead(404).end();return;}
   const path=resolve(root,name.slice('/north-drive/'.length)||'index.html');
   if(!path.startsWith(root+sep)){res.writeHead(404).end();return;}
@@ -38,7 +39,12 @@ const url='http://127.0.0.1:'+server.address().port+'/north-drive/';
 let browser;
 try {
  browser=await puppeteer.launch({executablePath:await chromium.executablePath(),args:[...chromium.args,'--enable-unsafe-swiftshader']});
- const page=await browser.newPage();
+ let page=await browser.newPage();
+ await page.setViewport({width:667,height:375,hasTouch:true,isMobile:true,isLandscape:true,deviceScaleFactor:1});
+ await page.evaluateOnNewDocument(origin=>{
+  if(location.origin===origin&&window.top===window&&!localStorage.getItem('north-drive.preferences.v1'))
+   localStorage.setItem('north-drive.preferences.v1',JSON.stringify({quality:'low',reducedMotion:true}));
+ },new URL(url).origin);
  await page.goto(url,{waitUntil:'domcontentloaded'});
  // Register directly to validate the production worker independently of UI binding.
  await page.evaluate(async () => {await navigator.serviceWorker.register('./sw.js');await navigator.serviceWorker.ready;});
@@ -65,17 +71,22 @@ try {
  const beforeReload=await page.$('meta[name="pwa-smoke-release"]');
  assert.equal(beforeReload,null,'waiting worker does not reload an open page');
  await page.reload({waitUntil:'domcontentloaded'});
- assert.ok(await page.$('meta[name="pwa-smoke-release"][content="2"]'),'online navigation uses latest HTML even with old worker');
- await page.goto('about:blank');
- await page.goto(url,{waitUntil:'domcontentloaded'});
- await page.waitForFunction(async first=> {
+ assert.equal(await page.$('meta[name="pwa-smoke-release"][content="2"]'),null,'online reload retains the active worker’s shell');
+ // Use a separate same-origin observer outside the worker scope. Navigating
+ // the old game tab away could keep it alive in the back-forward cache.
+ const observer=await browser.newPage();
+ await observer.goto(new URL('../pwa-activation-probe/',url).href);
+ await page.close();
+ await observer.waitForFunction(async first=> {
   const current=(await caches.keys()).filter(k=>k.startsWith('north-drive-pwa:'));
   return current.length===1 && current[0]!==first;
  },{},first[0]);
+ page=observer;
+ await page.goto(url,{waitUntil:'domcontentloaded'});
  online=false;
  await page.reload({waitUntil:'domcontentloaded'});
  assert.ok(await page.$('meta[name="pwa-smoke-release"][content="2"]'),'new release is the offline fallback after activation');
- console.log('PWA worker: subpath, complete shell cache, offline, atomic update, fresh online HTML and offline v2 passed.');
+ console.log('PWA worker: subpath, complete shell cache, offline, atomic update, online shell version pinning, and offline v2 passed.');
 } finally {
  await browser?.close();
  server.close();
