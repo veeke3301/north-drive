@@ -197,11 +197,20 @@ kbd{font:650 10px system-ui;display:inline-block;padding:1px 4px;margin-right:2p
 @media(min-width:541px){#garage-body-row select{max-width:139px}}
 @media(max-width:540px){#garage-body-row{grid-column:span 6}#garage-body-row select{flex:1}}
 
+.sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;pointer-events:none}
+#headlights{display:flex;align-items:center;justify-content:center;gap:4px;flex:none;width:60px;padding-inline:5px;letter-spacing:0;font-size:9px}
+#hud .fullscreen-tool{min-width:44px}
+#headlights svg{width:18px;height:18px;flex:none}
+#headlights[data-mode="off"]{color:#b4c1cc}
+#headlights[data-mode="low"]{color:#c4edcb;border-color:#adddb69e}
 #wipers{display:flex;align-items:center;justify-content:center;gap:4px;min-width:45px;padding-inline:8px;font-size:9px}
 #wipers svg{width:18px;height:18px;flex:none}
 #wipers[data-mode="off"]{color:#b4c1cc}
 @media(max-width:450px){
- #drive:is([data-summer-rain=true],[data-winter-snow=true],[data-dry-fog=true]) .tools{flex-wrap:wrap;justify-content:flex-end}
+ #hud{left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right))}
+ #hud .tools{display:grid;grid-template-columns:repeat(3,max-content);gap:4px}
+ #hud .tools>.glass{min-width:44px;min-height:44px}
+ #drive[data-state=driving] #fullscreen-status{top:max(112px,calc(env(safe-area-inset-top) + 102px))}
  #route-fog-tag{display:block}
  #route-fog-tag::before{content:none}
  #drive:is([data-summer-rain=true],[data-winter-snow=true]) .journey .overline{letter-spacing:.07em}

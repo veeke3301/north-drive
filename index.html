@@ -20,6 +20,10 @@
     <div id="cabin-alert" role="status" hidden></div>
     <aside class="tools" aria-label="Управление видом">
      <button id="camera" class="glass" data-view="chase" type="button" title="Сменить камеру (C)" aria-label="Сменить камеру"><span class="camera-prefix">ВИД </span><span id="camera-name">СЗАДИ</span></button>
+     <button id="headlights" class="glass" data-mode="auto" type="button" aria-keyshortcuts="L" title="Фары: Авто (L)" aria-label="Фары: Авто. Сменить режим." disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 5c-5.3 0-8.5 2.5-8.5 7s3.2 7 8.5 7V5ZM8 7l-4 3m4 2-4 3m4 2-4 3"/></svg>
+      <span id="headlight-mode">АВТ</span>
+     </button>
      <button id="wipers" class="glass" type="button" title="Дворники (E)" aria-label="Дворники" hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 19c-1.6-3.1-2.2-6.1-2.1-9.2C5 7.8 8.3 7 12 7c3.7 0 7 .8 10.1 2.8.1 3.1-.5 6.1-2.1 9.2-5.3-1.7-10.7-1.7-16 0Z"/><path d="m8 17.5 9.4-6.9m-3.8 3.6 3.9-1.8"/></svg>
       <span id="wiper-mode">АВТ</span>
@@ -31,6 +35,7 @@
      <button id="pause" class="glass icon" type="button" title="Пауза (Esc)" aria-label="Пауза"></button>
     </aside>
    </header>
+   <div id="headlight-status" class="sr-only" role="status"></div>
    <div id="instruments" aria-label="Приборы">
     <div class="line"><span id="surface">СНЕГ</span><span id="gear" aria-label="Текущая передача">1</span></div>
     <div class="speed"><span id="speed">0</span><small>КМ/Ч</small></div>
@@ -145,7 +150,7 @@
        <label class="setting-row toggle-row" for="setting-winter-snow"><span><strong>Зимний снегопад</strong><small id="setting-winter-snow-note">На стекле скапливается снег. Своё время суток и ход поездки сохраняются.</small></span><input id="setting-winter-snow" type="checkbox" aria-describedby="setting-winter-snow-note" /></label>
        <label class="setting-row toggle-row" for="setting-dry-fog"><span><strong>Туман</strong><small id="setting-dry-fog-note">Сокращает видимость. Можно включить в паузе, не начиная новую поездку.</small></span><input id="setting-dry-fog" type="checkbox" data-pref="dryFog" aria-describedby="setting-dry-fog-note" /></label>
        <label class="setting-row toggle-row" for="setting-custom-time"><span><strong>Своё время суток</strong><small>Задаёт время или стартовую точку для автоматической смены.</small></span><input id="setting-custom-time" type="checkbox" /></label>
-       <label id="time-of-day-range" class="setting-row range-row" for="setting-time-of-day" hidden><span><strong>Время суток</strong><small>Фары включаются в темноте.</small></span><span class="range-control"><input id="setting-time-of-day" type="range" min="0" max="1439" step="1" value="720" disabled /><output id="out-time-of-day" for="setting-time-of-day">12:00</output></span></label>
+       <label id="time-of-day-range" class="setting-row range-row" for="setting-time-of-day" hidden><span><strong>Время суток</strong><small>В режиме «Авто» фары включаются в темноте.</small></span><span class="range-control"><input id="setting-time-of-day" type="range" min="0" max="1439" step="1" value="720" disabled /><output id="out-time-of-day" for="setting-time-of-day">12:00</output></span></label>
        <label class="setting-row toggle-row" for="setting-auto-time"><span><strong>Автоматическая смена времени</strong><small>За 2 минуты поездки проходит 1 игровой час. В паузе время стоит.</small></span><input id="setting-auto-time" type="checkbox" /></label>
       </section>
       <section id="panel-audio" role="tabpanel" aria-labelledby="tab-audio" tabindex="0" hidden>
@@ -172,7 +177,7 @@
     </div>
    </dialog>
    <div id="unsupported" class="overlay" hidden><section class="pane"><h2 id="graphics-message-title">3D недоступно</h2><p id="graphics-message-detail" role="status">Для запуска нужен браузер с WebGL&nbsp;2 и включённым аппаратным ускорением.</p><button id="retry" class="action" type="button">ПОВТОРИТЬ</button></section></div>
-   <footer id="hints"><span><kbd>W</kbd> газ</span><span><kbd>A</kbd><kbd>D</kbd> руль</span><span><kbd>S</kbd> тормоз / назад</span><span><kbd>Пробел</kbd> ручник</span><span><kbd>C</kbd> камера</span><span><kbd>R</kbd> на дорогу</span><span id="manual-hints" hidden><kbd>Shift</kbd> выше <kbd>Ctrl</kbd> ниже</span></footer>
+   <footer id="hints"><span><kbd>W</kbd> газ</span><span><kbd>A</kbd><kbd>D</kbd> руль</span><span><kbd>S</kbd> тормоз / назад</span><span><kbd>Пробел</kbd> ручник</span><span><kbd>C</kbd> камера</span><span><kbd>L</kbd> фары</span><span><kbd>R</kbd> на дорогу</span><span id="manual-hints" hidden><kbd>Shift</kbd> выше <kbd>Ctrl</kbd> ниже</span></footer>
    <noscript>Для запуска NORTH DRIVE включите JavaScript.</noscript>
   </main>
   <script type="module" src="/src/main.js"></script>

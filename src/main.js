@@ -1,3 +1,4 @@
+import {DRIVE_HEADLIGHTS,nextDriveHeadlights} from './drive-headlights.js';
 import './style.css';
 import './fullscreen.css';
 import {initFullscreen} from './fullscreen.js';
@@ -22,7 +23,7 @@ import {getVehicle,VEHICLES} from './vehicles.js';
 import {readGarage,writeGarage,PAINTS,WHEEL_STYLES,selectedPaint,selectedWheels,selectedCabin,wheelOrbit,wheelZoom} from './garage.js';
 
 const by=id=>document.getElementById(id);
-const ui=Object.fromEntries(['drive','scene','hud','speed','gear','rpm','distance','trip-time','world-time','surface','tach-fill','menu','pause-menu','unsupported','start','pause','camera','camera-name','wipers','wiper-mode','mute','resume','restart','reset-position','exit','retry','touch-wheel','menu-settings','pause-settings','settings-dialog','settings-close','settings-reset','settings-save-status','setting-muted','setting-haptics-row','cabin-alert'].map(id=>[id,by(id)]));
+const ui=Object.fromEntries(['drive','scene','hud','speed','gear','rpm','distance','trip-time','world-time','surface','tach-fill','menu','pause-menu','unsupported','start','pause','camera','camera-name','headlights','headlight-mode','headlight-status','wipers','wiper-mode','mute','resume','restart','reset-position','exit','retry','touch-wheel','menu-settings','pause-settings','settings-dialog','settings-close','settings-reset','settings-save-status','setting-muted','setting-haptics-row','cabin-alert'].map(id=>[id,by(id)]));
 const audio=createAudio(),held=new Set(),contacts=new Map(),gearShifts=makeShiftQueue();
 const pedals=Array.from(document.querySelectorAll('[data-input]'));
 const fields=Array.from(document.querySelectorAll('[data-pref]'));
@@ -309,6 +310,7 @@ const drivingClock=createDrivingClock();
 function show(next){
  drivingClock.reset();
  state=next;ui.drive.dataset.state=state;
+ ui.headlights.disabled=state!=='driving';
  ui.menu.hidden=state!=='menu'&&!(state==='settings'&&returnState==='menu');
  ui['pause-menu'].hidden=state!=='paused';
  ui.unsupported.hidden=state!=='unsupported';
@@ -351,6 +353,19 @@ const skyClock=bindTimeOfDay({
  onChange:(time,opts)=>{view?.setTimeOfDay(time,opts);drawWorldTime(time);},
  onSave:saved=>{ui['settings-save-status'].textContent=saved?'Изменения сохраняются на этом устройстве.':'Браузер не разрешил сохранить время после закрытия игры.';},
 });
+let driveHeadlights='auto';
+function setDriveHeadlights(mode,announce=false){
+ driveHeadlights=mode;
+ const {label,short}=DRIVE_HEADLIGHTS[mode],name='Фары: '+label;
+ ui.headlights.dataset.mode=mode;ui['headlight-mode'].textContent=short;
+ ui.headlights.setAttribute('aria-label',name.replace(/\.$/,'')+'. Сменить режим.');
+ ui.headlights.title=name+' (L)';
+ ui['headlight-status'].textContent=announce?name:'';
+ view?.setDriveHeadlights(mode);
+}
+function cycleDriveHeadlights(){
+ if(state==='driving')setDriveHeadlights(nextDriveHeadlights(driveHeadlights),true);
+}
 const canWipe=()=>summerRain||winterSnow;
 function syncWiperControls(){
  const shown=canWipe();ui.wipers.hidden=!shown;ui.drive.dataset.wipers=shown?wiperMode:'off';
@@ -419,7 +434,7 @@ routeSelect.addEventListener('change',()=>{
 });
 function begin(){
  engine=false;lights=false;syncGarage();car=createCar(garage.vehicle);car.surface=routeRoad(0).surface;uiLast=-1;
- view?.resetWindshield();skyClock.beginTrip();
+ setDriveHeadlights('auto');view?.resetWindshield();skyClock.beginTrip();
  audio.unlock();show('driving');
  if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
  drawHud();
@@ -492,6 +507,7 @@ ui.exit.addEventListener('click',()=>{car=createCar(garage.vehicle);show('menu')
 ui['reset-position'].addEventListener('click',()=>{resetCar(car,routeRoad(car.s));drawHud();pause();});
 ui.camera.addEventListener('click',toggleCamera);
 ui.wipers.addEventListener('click',cycleWipers);
+ui.headlights.addEventListener('click',cycleDriveHeadlights);
 ui.mute.addEventListener('click',toggleMute);
 ui.retry.addEventListener('click',()=>location.reload());
 window.addEventListener('keydown',e=>{
@@ -504,7 +520,7 @@ window.addEventListener('keydown',e=>{
  if(state==='settings'){if(e.key==='Escape'&&typeof settings.showModal!=='function')closeSettings();return;}
  if(state==='garage'){if(e.key==='Escape'){e.preventDefault();exitGarage();}return;}
  if(state==='menu')return;
- if((keys[e.code]&&state==='driving')||(e.code==='KeyE'&&canWipe()&&state==='driving')||['Escape','KeyC','KeyM','KeyR','KeyH'].includes(e.code)){
+ if((keys[e.code]&&state==='driving')||(state==='driving'&&(e.code==='KeyL'||(e.code==='KeyE'&&canWipe())))||['Escape','KeyC','KeyM','KeyR','KeyH'].includes(e.code)){
    e.preventDefault();
    if(keys[e.code]&&state==='driving'){if(pressDrivingKey(held,e))audio.unlock();return;}
    if(e.repeat)return;
@@ -512,6 +528,7 @@ window.addEventListener('keydown',e=>{
    if(state!=='driving')return;
    if(e.code==='KeyC')toggleCamera();
    if(e.code==='KeyE')cycleWipers();
+   if(e.code==='KeyL')cycleDriveHeadlights();
    if(e.code==='KeyM')toggleMute();
    if(e.code==='KeyR'){gearShifts.clear();resetCar(car,routeRoad(car.s));drawHud();}
    if(e.code==='KeyH')ui.drive.classList.toggle('hud-hidden');
