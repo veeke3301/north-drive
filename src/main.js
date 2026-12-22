@@ -363,7 +363,7 @@ function pause(){
  if(state==='driving'){show('paused');ui.resume.focus({preventScroll:true});}
  else if(state==='paused'){audio.unlock();show('driving');ui.resume.blur();}
 }
-function toggleCamera(){camera=nextCameraView(camera);saveSetting('camera',camera);syncView();}
+function toggleCamera(){camera=nextCameraView(camera);if(camera!=='cockpit')audio.stopWipers();saveSetting('camera',camera);syncView();}
 function setMute(next){
  muted=next;saveSetting('muted',muted?'1':'0');syncView();
 }
@@ -513,7 +513,8 @@ function loop(now){
 }
 syncView();applyPreferences();syncGarage();syncOrbit();car.surface=routeRoad(0).surface;syncRoute();drawHud();initPwa();initFullscreen();
 try {
- view=createView(ui.scene,{...prefs,season,winterDusk,winterSnow,summerRain,wiperMode,timeOfDay:skyClock.minutes()});
+ view=createView(ui.scene,{...prefs,season,winterDusk,winterSnow,summerRain,wiperMode,timeOfDay:skyClock.minutes(),
+   onWiperEdge:(edge,weather)=>audio.wiperStroke(edge,state==='driving'&&camera==='cockpit',weather)});
  bindWebGLRecovery(ui.scene,{suspend:suspendGraphics,restore:resumeGraphics});
  syncGarage();frameId=requestAnimationFrame(loop);
 }

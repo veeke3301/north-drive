@@ -24,6 +24,7 @@ import {normalizeMinutes,reflectionMinute,resolveTimeOfDay} from './time-of-day.
 import {createWinterLowBeams,duskLightingKey} from './winter-dusk.js';
 import {createWinterLanterns} from './winter-lanterns.js';
 import {addScenery} from './scenery.js';
+import {addWinterCurveGuides} from './winter-curve-guides.js';
 import {addRoadsidePond,openPondGround,pondShoreTint,pondSeamHeight,pondSite,pondTerrain,setRoadsideWaterTime} from './roadside-pond.js';
 
 const PI=Math.PI, TAU=2*PI, clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
@@ -218,6 +219,7 @@ function createChunk(i,mobile,winterLanterns){
  addScenery({group,index:i,mobile,point,terrain:groundAt,pond,season:'winter'});
  addRoadsidePond({group,pond,mobile,point,road:sampleRoad,terrain:groundAt});
  winterLanterns.add({group,index:i,point,terrain:groundAt});
+ addWinterCurveGuides({group,index:i,point,terrain:groundAt});
  return group;
 }
 
@@ -561,7 +563,7 @@ export function createView(canvas,options={}){
      const weatherDt=lastWeatherFrame===null?0:clamp(elapsed-lastWeatherFrame,0,.08);
      if(cockpit.visible){
        if(cockpit!==glassCabin){
-         resetWindshield();glassCabin=cockpit;windshield=makeWindshield(cabinRig.cfg,{mobile});
+         resetWindshield();glassCabin=cockpit;windshield=makeWindshield(cabinRig.cfg,{mobile,onWiperEdge:options.onWiperEdge});
          cockpit.add(windshield.mesh);windshield.configure({rain:raining()?RAIN_LEVEL:0,snow:snowing()?SNOW_LEVEL:0,wipers:wiperMode});
        }
        windshield.update({active:true,dt:weatherDt,speed:state.speed,reducedMotion:reduced});

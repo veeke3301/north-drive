@@ -21,7 +21,7 @@ export function windshieldAperture(cfg){
    taper:(1-upper.width/lower.width)*.5};
 }
 
-export function makeWindshieldFilm(cfg,{mobile=false,seed=48713}={}){
+export function makeWindshieldFilm(cfg,{mobile=false,seed=48713,onWiperEdge}={}){
  const aperture=windshieldAperture(cfg),{aspect,taper}=aperture;
  const mirrored=cfg.side==='right',rand=randomFor(seed),capacity=mobile?62:106,particles=[];
  // All stations in glass chart metres/full width. Wiping contact begins at
@@ -86,8 +86,13 @@ export function makeWindshieldFilm(cfg,{mobile=false,seed=48713}={}){
      const next=phase<.5?.5:1,until=(next-phase)*cycle[0];
      const step=Math.min(remaining,until);
      const target=step===until?next:phase+step/cycle[0];
+     const reverses=phase<.5&&target===.5;
      sweep(phase,target);phase=target;remaining-=step;
-     if(phase===1){const finished=cycle;cycle=null;phase=0;pause=finished[1];flights++;}
+     if(reverses&&kind())onWiperEdge?.('reverse',kind());
+     if(phase===1){
+       const finished=cycle;cycle=null;phase=0;pause=finished[1];flights++;
+       if(kind())onWiperEdge?.('park',kind());
+     }
    }
  }
  function configure(next={}){
@@ -173,8 +178,8 @@ function paneGeometry({lower,upper,taper}){
 
 /** Place mesh in the cabin group once, configure intentional rain/wipers, then
  * update only from the displayed cockpit. No DOM canvas/texture while dry. */
-export function makeWindshield(cfg,{mobile=false,seed,createCanvas=()=>document.createElement('canvas')}={}){
- const state=makeWindshieldFilm(cfg,{mobile,seed});
+export function makeWindshield(cfg,{mobile=false,seed,onWiperEdge,createCanvas=()=>document.createElement('canvas')}={}){
+ const state=makeWindshieldFilm(cfg,{mobile,seed,onWiperEdge});
  const material=new T.MeshBasicMaterial({transparent:true,side:T.DoubleSide,forceSinglePass:true,depthWrite:false,toneMapped:false});
  const mesh=new T.Mesh(paneGeometry(state.aperture),material);
  mesh.visible=false;mesh.renderOrder=4;mesh.name='cockpit-windshield-film';
