@@ -342,7 +342,7 @@ export function createView(canvas,options={}){
  }
  function refreshLighting(){
    lightClock=resolveClock(minutes);
-   lighting.setClimate(lightClock.climate,minutes!==null);
+   lighting.setClimate(lightClock.climate,minutes!==null,raining()||snowing());
    const environmentKey=probeMinute===null?climate():'clock:'+climate()+':'+probeMinute;
    if(roadProbe.key!==environmentKey)roadProbe={key:environmentKey,
      environmentClimate:probeMinute===null?undefined:resolveClock(probeMinute).climate};

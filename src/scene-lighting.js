@@ -26,6 +26,14 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
 const smooth=x=>x*x*(3-2*x);
 const color=hex=>new T.Color(hex);
 const SHADOW_HALF=25;
+export function nightStarVisibility(climate,timed=false,obscured=false){
+ if(!timed||obscured||climate.dryFog||!Number.isFinite(climate.sunY))return 0;
+ // Fade in below nautical twilight; the brightest stars appear first.
+ const darkness=smooth(clamp((-.205-climate.sunY)/.133,0,1));
+ const clear=1-smooth(clamp(((climate.clouds??1)-.88)/.07,0,1));
+ return darkness*clear;
+}
+
 export function climateProfile(season){
  return (Object.hasOwn(FOG_CLIMATES,season)?FOG_CLIMATES[season]:null)??
    (season===DUSK_ROUTE?DUSK_CLIMATE:season===RAIN_ROUTE?RAIN_CLIMATE:season==='summer'?CLIMATES.summer:CLIMATES.winter);
@@ -36,15 +44,33 @@ export function climateProfile(season){
 function buildSky(scene,lightDirection){
  const uniforms={
    top:{value:color(0)},horizon:{value:color(0)},sun:{value:color(0)},cloud:{value:color(0)},
-   sunDir:{value:lightDirection},cloudAmount:{value:1},fineCloud:{value:0},sunDisc:{value:1},
+   sunDir:{value:lightDirection},cloudAmount:{value:1},fineCloud:{value:0},sunDisc:{value:1},starAmount:{value:0},
  };
  const material=new T.ShaderMaterial({
    uniforms,side:T.BackSide,depthWrite:false,fog:false,
    vertexShader:`varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
    fragmentShader:`uniform vec3 top,horizon,sun,cloud,sunDir;
-   uniform float cloudAmount,fineCloud,sunDisc;varying vec3 v;
+   uniform float cloudAmount,fineCloud,sunDisc,starAmount;varying vec3 v;
    float hash(vec2 p){return fract(sin(dot(p,vec2(57.21,105.97)))*4231.47);}
    float noise(vec2 p){vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+   float stars(vec3 d){
+     // Upper-hemisphere stereographic grid: world-direction anchored, with
+     // no azimuth seam, independent of vehicle position and render scale.
+     vec2 grid=150.*d.xz/(1.+max(d.y,0.));
+     vec2 key=floor(grid);
+     float pixel=max(length(dFdx(grid)),length(dFdy(grid)));
+     float seed=hash(key+vec2(23.41,71.79));
+     if(seed<.980)return 0.;
+     float magnitude=pow((seed-.980)/.020,2.);
+     vec2 center=.25+.50*vec2(hash(key+vec2(17.16,-91.14)),hash(key+vec2(-42.25,8.48)));
+     float r=mix(.034,.084,magnitude);
+     float aa=clamp(pixel*.58,.017,.155);
+     // A small covered area spreads smoothly over neighboring pixels. At
+     // very low resolutions sub-pixel stars fade rather than popping.
+     float core=1.-smoothstep(max(.001,r-aa*.38),r+aa,length(fract(grid)-center));
+     float cover=pow(clamp(r/max(.001,pixel*.67),.0,1.),.73);
+     return core*cover*mix(.023,.155,magnitude);
+   }
    void main(){
      vec3 d=normalize(v);
      float h=max(d.y,0.);
@@ -63,6 +89,12 @@ function buildSky(scene,lightDirection){
      c=mix(c,cloudShade,veil*.85);
      float disc=smoothstep(.999855,.99994,toSun);
      c+=sun*(pow(toSun,135.)*.33+disc*3.1*sunDisc)*(1.-veil*.72);
+     // Leave the existing day/overcast sky and the separate road PMREM
+     // unchanged. Local cloud coverage occludes the stars behind it.
+     if(starAmount>0.){
+       float visibility=starAmount*smoothstep(.072,.32,h)*(1.-smoothstep(.447,.620,f));
+       c+=vec3(.85,.91,1.)*stars(d)*visibility;
+     }
      gl_FragColor=vec4(c,1.);
      #include <tonemapping_fragment>
      #include <colorspace_fragment>
@@ -88,7 +120,7 @@ export function createSceneLighting(scene,mobile){
  shadow.bias=-.0002;shadow.normalBias=.054;shadow.camera.updateProjectionMatrix();
  let climate=CLIMATES.winter,customTime=false,wantsShadows=false;
  const fogCold=color(0),fogWarm=color(0);
- function setClimate(next,manual=false){
+ function setClimate(next,manual=false,obscured=false){
    climate=next;customTime=manual;
    sun.castShadow=wantsShadows&&(!customTime||climate.energy>.075);
    lightDirection.set(climate.sunX,climate.sunY,climate.sunZ).normalize();
@@ -96,6 +128,7 @@ export function createSceneLighting(scene,mobile){
    for(const name of ['top','horizon','cloud'])uniforms[name].value.setHex(climate[name]);
    uniforms.sun.value.setHex(climate.glow);uniforms.cloudAmount.value=climate.clouds;
    uniforms.sunDisc.value=climate.sunDisc??1;
+   uniforms.starAmount.value=nightStarVisibility(climate,manual,obscured);
    hemi.color.setHex(climate.hemiSky);hemi.groundColor.setHex(climate.hemiGround);
    hemi.intensity=climate.ambient;sun.color.setHex(climate.key);
    fill.color.setHex(climate.fill);fill.intensity=climate.fillEnergy;
