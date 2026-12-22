@@ -6,7 +6,7 @@ import {makeHoodCamera} from './hood-camera.js';
 import * as T from 'three';
 import {CHUNK,sampleRoad,worldPoint,terrainElevation,seeded} from './road.js';
 import {vegetation,winterBiome} from './vegetation.js';
-import {qualityProfile} from './preferences.js';
+import {normalizePreferences,qualityProfile} from './preferences.js';
 import {makeGarageModel,setWheelStyle} from './garage-models.js';
 import {makeCabin} from './cabins.js';
 import {createShowroom} from './showroom.js';
@@ -231,6 +231,7 @@ export function createView(canvas,options={}){
  const osReduced=matchMedia('(prefers-reduced-motion: reduce)');
  let reduced=osReduced.matches||Boolean(options.reducedMotion);
  let graphic=options.quality,profile=qualityProfile(graphic,mobile);
+ let {cockpitFov,chaseDistance}=normalizePreferences(options);
  const gl=new T.WebGLRenderer({canvas,antialias:!mobile,powerPreference:'high-performance'});
  gl.outputColorSpace=T.SRGBColorSpace;gl.toneMapping=T.ACESFilmicToneMapping;gl.toneMappingExposure=1.03;
  gl.shadowMap.enabled=profile.shadows;gl.shadowMap.type=T.PCFShadowMap;
@@ -450,6 +451,7 @@ export function createView(canvas,options={}){
    gl.setSize(vw,vh,false);cam.aspect=vw/vh;cam.updateProjectionMatrix();
  }
  function setSettings(next){
+   ({cockpitFov,chaseDistance}=normalizePreferences({cockpitFov,chaseDistance,...next}));
    const previousReduced=reduced;reduced=osReduced.matches||Boolean(next.reducedMotion);
    if(next.quality===graphic){if(reduced!==previousReduced)applySnowProfile();return;}
    graphic=next.quality;profile=qualityProfile(graphic,mobile);
@@ -516,13 +518,13 @@ export function createView(canvas,options={}){
    }
    const raw=view+(menu?'menu':'drive');
    if(cockpit.visible){
-      const fov=followCockpit(cam,smoothLook,cabinRig.cfg,car,heading,h.grade,state,dt,reduced,lastView!==raw);
+      const fov=followCockpit(cam,smoothLook,cabinRig.cfg,car,heading,h.grade,state,dt,reduced,lastView!==raw,cockpitFov/100);
       if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix();}
       lastView=raw;
    }else if(!menu){
       const fov=view==='hood'
          ?followHood(cam,smoothLook,rig.hoodMount,car,heading,h.grade,state,dt,reduced,lastView!==raw)
-         :followChase(cam,smoothLook,rover,heading,h.grade,state.speed,dt,reduced,lastView!==raw);
+         :followChase(cam,smoothLook,rover,heading,h.grade,state.speed,dt,reduced,lastView!==raw,chaseDistance/100);
       if(Math.abs(cam.fov-fov)>.025){cam.fov=fov;cam.updateProjectionMatrix();}
       lastView=raw;
    }else{

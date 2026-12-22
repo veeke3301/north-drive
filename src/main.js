@@ -296,7 +296,7 @@ function applyPreferences(){
  for(const f of fields){
    const value=prefs[f.dataset.pref];
    if(f.type==='checkbox')f.checked=value;else f.value=String(value);
-   const out=by('out-'+f.dataset.pref);if(out)out.value=value+'%';
+   const out=by('out-'+f.dataset.pref);if(out){out.value=value+'%';f.setAttribute('aria-valuetext',out.value);}
  }
  syncDryFog();
 }

@@ -133,6 +133,7 @@
       <button id="tab-graphics" type="button" role="tab" aria-selected="true" aria-controls="panel-graphics">Графика</button>
       <button id="tab-audio" type="button" role="tab" aria-selected="false" aria-controls="panel-audio" tabindex="-1">Звук</button>
       <button id="tab-controls" type="button" role="tab" aria-selected="false" aria-controls="panel-controls" tabindex="-1">Управление</button>
+      <button id="tab-camera" type="button" role="tab" aria-selected="false" aria-controls="panel-camera" tabindex="-1">Камера</button>
      </div>
      <div class="settings-scroll">
       <section id="panel-graphics" role="tabpanel" aria-labelledby="tab-graphics" tabindex="0">
@@ -161,6 +162,10 @@
        <label class="setting-row range-row" for="setting-touch-size"><span><strong>Размер сенсорных кнопок</strong><small>Педали, поворот и передачи. На узком экране размер ограничен.</small></span><span class="range-control"><input id="setting-touch-size" type="range" min="80" max="125" step="5" data-pref="touchSize" /><output id="out-touchSize" aria-hidden="true">100%</output></span></label>
        <label class="setting-row range-row" for="setting-touch-opacity"><span><strong>Непрозрачность кнопок</strong><small>Меняет только стекло и рамку; надписи остаются чёткими.</small></span><span class="range-control"><input id="setting-touch-opacity" type="range" min="70" max="100" step="5" data-pref="touchOpacity" /><output id="out-touchOpacity" aria-hidden="true">100%</output></span></label>
        <label id="setting-haptics-row" class="setting-row toggle-row" for="setting-haptics" hidden><span><strong>Вибрация</strong><small>Короткий отклик при касании.</small></span><input id="setting-haptics" type="checkbox" data-pref="haptics" /></label>
+      </section>
+      <section id="panel-camera" role="tabpanel" aria-labelledby="tab-camera" tabindex="0" hidden>
+       <label class="setting-row range-row" for="setting-cockpit-fov"><span><strong>Поле зрения в салоне</strong><small>100% — штатный угол. Меньше — крупнее дорога и приборы.</small></span><span class="range-control"><input id="setting-cockpit-fov" type="range" min="85" max="100" step="5" data-pref="cockpitFov" /><output id="out-cockpitFov" aria-hidden="true">100%</output></span></label>
+       <label class="setting-row range-row" for="setting-chase-distance"><span><strong>Дистанция камеры сзади</strong><small>Приближает камеру к машине или отодвигает её назад.</small></span><span class="range-control"><input id="setting-chase-distance" type="range" min="80" max="135" step="5" data-pref="chaseDistance" /><output id="out-chaseDistance" aria-hidden="true">100%</output></span></label>
       </section>
      </div>
      <footer class="settings-footer"><p id="settings-save-status" role="status">Изменения сохраняются на этом устройстве.</p><button id="settings-reset" class="glass" type="button">По умолчанию</button></footer>

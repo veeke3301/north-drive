@@ -119,7 +119,7 @@ kbd{font:650 10px system-ui;display:inline-block;padding:1px 4px;margin-right:2p
 .settings-header h2{margin:6px 0 0;font-size:clamp(25px,6vw,41px);letter-spacing:-.043em;font-weight:760;}
 #settings-close{min-width:92px;display:inline-flex;align-items:center;justify-content:center;gap:7px;}
 #settings-close span{font-size:18px;line-height:1;color:#fac49f;}
-.settings-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;margin:0 22px 5px;background:#0f1b28bb;border:1px solid #a8c0d239;border-radius:12px;}
+.settings-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;margin:0 22px 5px;background:#0f1b28bb;border:1px solid #a8c0d239;border-radius:12px;}
 .settings-tabs button{min-height:39px;border:1px solid transparent;border-radius:8px;color:#c6d6e2;background:transparent;font-size:clamp(11px,3vw,13px);padding:3px 4px;line-height:1;letter-spacing:0;font-weight:730;}
 .settings-tabs button[aria-selected=true]{border-color:#b9c9d05e;background:linear-gradient(138deg,#576f84ad,#354d63cf);color:#fff;box-shadow:inset 0 1px #effaff32,0 2px 6px #0a172875;}
 .settings-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 23px;scrollbar-color:#50687d transparent;}
@@ -144,6 +144,8 @@ kbd{font:650 10px system-ui;display:inline-block;padding:1px 4px;margin-right:2p
 .settings-footer #settings-reset{min-height:34px;padding:4px 7px;border-radius:8px;font-size:10px;white-space:nowrap;}
 @media(max-width:600px){.scene-card{display:none;}.home-overlay{background:linear-gradient(90deg,#0c1521fa 0,#111d2bb7 49%,#0e192c55 80%),linear-gradient(0deg,#0b142171,transparent 35%);}.settings-header{padding:16px 14px 12px}.settings-tabs{margin-left:14px;margin-right:14px}.settings-scroll{padding:0 14px}.settings-footer{padding:8px 14px 13px}.setting-row{gap:7px}.setting-row select{min-width:87px}}
 @media(max-height:465px){.home-overlay{background:linear-gradient(90deg,#0c1521f0,#0d1826b5 39%,transparent 79%);}.home-pane{margin-left:clamp(0px,3vw,45px)}.home-pane .lead{margin:0 0 8px}.home-kicker{letter-spacing:.08em}.route-pill{padding:4px 8px}.home-pane .tagline{font-size:14px}.home-pane .spec{padding-top:6px}.home-actions{gap:5px;}#start{min-height:37px}.menu-option{min-height:34px;padding-top:4px;padding-bottom:4px}.scene-card{right:12px;bottom:12px;padding:6px 8px}.pause-pane{padding:12px 15px}.settings-header{padding-top:10px;padding-bottom:8px}.settings-header h2{font-size:26px}.settings-tabs button{min-height:31px}.settings-footer{padding-top:6px;padding-bottom:7px}.setting-row{padding:6px 0;min-height:45px}}
+@media(max-width:380px){.settings-tabs{grid-template-columns:minmax(0,1fr) minmax(44px,.76fr) minmax(0,1.32fr) minmax(0,.92fr);}}
+@media(pointer:coarse){.settings-tabs button,#panel-camera .range-control input{min-height:44px;}}
 @media(pointer:coarse),(hover:none){#instruments{bottom:max(calc(env(safe-area-inset-bottom) + 108px),calc(var(--touch-edge-bottom) + var(--touch-pedal-h) + 10px));}#drive[data-swap-sides=true] #instruments{right:auto;left:max(22px,env(safe-area-inset-left));}}
 
 /* Garage: leave most of the view as a real orbitable studio, with controls on glass. */

@@ -4,7 +4,7 @@ const clamp=(n,lo,hi)=>Math.min(hi,Math.max(lo,n));
 
 export function makeCockpitCamera(){
  const filteredDirection=new Vector3(),nextDirection=new Vector3();
- return function follow(camera,target,seat,car,heading,grade,state,dt,reduced,snap){
+ return function follow(camera,target,seat,car,heading,grade,state,dt,reduced,snap,fovRatio=1){
    // Anchor the view to the cabin, not the previous world position. Blending
    // world position moves the driver's eye backward by speed × time constant.
    const bob=reduced?0:Math.sin(state.s*2.7)*clamp(state.speed/1900,0,.021);
@@ -21,7 +21,10 @@ export function makeCockpitCamera(){
    else filteredDirection.lerp(nextDirection,1-Math.exp(-step*17)).normalize();
    target.copy(camera.position).addScaledVector(filteredDirection,23);
 
-   const wantedFov=clamp(seat.view+(camera.aspect<1?14:0)+(reduced?0:state.speed*.042),62,84);
+   // Only narrow the stock projection. The eye and direction are unchanged,
+   // so this cannot reveal geometry outside any cabin’s original view.
+   const stockFov=clamp(seat.view+(camera.aspect<1?14:0)+(reduced?0:state.speed*.042),62,84);
+   const wantedFov=stockFov*fovRatio;
    if(snap||reduced||Math.abs(camera.fov-wantedFov)<.025)return wantedFov;
    return camera.fov+(wantedFov-camera.fov)*(1-Math.exp(-step*9));
  };
