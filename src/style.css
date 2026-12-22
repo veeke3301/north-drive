@@ -15,6 +15,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .journey strong{font-size:clamp(16px,2vw,24px)}
 .journey small,.journey time{color:var(--muted);font-size:11px}
 .journey time{margin-bottom:4px}
+.journey .world-time{grid-column:span 2;margin-bottom:0;padding-top:1px;color:#d9e8f4}
 .tools{display:flex;gap:7px;pointer-events:auto}
 .glass{border:1px solid #f4fbff4f;border-radius:15px;background:linear-gradient(130deg,#364a61cd,#182737d9);box-shadow:inset 0 1px #ffffff38,0 5px 18px #17263155;backdrop-filter:blur(8px);font-size:12px;font-weight:750;letter-spacing:.04em;min-height:44px;padding:8px 11px;text-shadow:0 1px 2px #121923}
 .glass:hover{background-color:#718396}

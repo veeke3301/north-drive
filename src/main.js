@@ -6,6 +6,7 @@ import {bindWebGLRecovery,restoreGraphicsState} from './webgl-recovery.js';
 import {createView} from './render.js';
 import {VIEW_LABELS,normalizeCameraView,nextCameraView} from './hood-camera.js';
 import {bindTimeOfDay} from './time-of-day-control.js';
+import {createDrivingClock,wallClockLabel} from './time-of-day.js';
 import {DUSK_ROUTE,readWinterDusk,writeWinterDusk} from './winter-dusk.js';
 import {SNOW_ROUTE,readWinterSnow,writeWinterSnow} from './winter-snow.js';
 import {RAIN_ROUTE,RAIN_LEVEL,RAIN_WIPER_LABELS,RAIN_WIPER_SHORT,nextRainWiper,normalizeRainWiper,readSummerRain,writeSummerRain} from './summer-rain.js';
@@ -20,7 +21,7 @@ import {getVehicle,VEHICLES} from './vehicles.js';
 import {readGarage,writeGarage,PAINTS,WHEEL_STYLES,selectedPaint,selectedWheels,selectedCabin,wheelOrbit,wheelZoom} from './garage.js';
 
 const by=id=>document.getElementById(id);
-const ui=Object.fromEntries(['drive','scene','hud','speed','gear','rpm','distance','trip-time','surface','tach-fill','menu','pause-menu','unsupported','start','pause','camera','camera-name','wipers','wiper-mode','mute','resume','restart','reset-position','exit','retry','touch-wheel','menu-settings','pause-settings','settings-dialog','settings-close','settings-reset','settings-save-status','setting-muted','setting-haptics-row','cabin-alert'].map(id=>[id,by(id)]));
+const ui=Object.fromEntries(['drive','scene','hud','speed','gear','rpm','distance','trip-time','world-time','surface','tach-fill','menu','pause-menu','unsupported','start','pause','camera','camera-name','wipers','wiper-mode','mute','resume','restart','reset-position','exit','retry','touch-wheel','menu-settings','pause-settings','settings-dialog','settings-close','settings-reset','settings-save-status','setting-muted','setting-haptics-row','cabin-alert'].map(id=>[id,by(id)]));
 const audio=createAudio(),held=new Set(),contacts=new Map(),gearShifts=makeShiftQueue();
 const pedals=Array.from(document.querySelectorAll('[data-input]'));
 const fields=Array.from(document.querySelectorAll('[data-pref]'));
@@ -300,13 +301,16 @@ function persistPreferences(){
  const note=saved?'Изменения сохраняются на этом устройстве.':'Браузер не разрешил сохранить параметры после закрытия игры.';
  if(ui['settings-save-status'].textContent!==note)ui['settings-save-status'].textContent=note;
 }
+const drivingClock=createDrivingClock();
 function show(next){
+ drivingClock.reset();
  state=next;ui.drive.dataset.state=state;
  ui.menu.hidden=state!=='menu'&&!(state==='settings'&&returnState==='menu');
  ui['pause-menu'].hidden=state!=='paused';
  ui.unsupported.hidden=state!=='unsupported';
  g['garage-panel'].hidden=state!=='garage';
  if(state!=='driving'){release();accumulator=0;}
+ if(state==='menu')skyClock.endTrip();
  if(state==='menu'||state==='paused')ui.drive.classList.remove('hud-hidden');
  audio.setActive(state==='driving'||(state==='garage'&&engine));
 }
@@ -318,10 +322,14 @@ let summerRain=season==='summer'&&readSummerRain(store());
 let routeRoad=roadForWetMode(season,summerRain);
 let wiperMode=normalizeRainWiper(getSetting('wiperMode','auto'));
 const selectedRoute=()=>winterSnow?SNOW_ROUTE:winterDusk?DUSK_ROUTE:summerRain?RAIN_ROUTE:season;
+function drawWorldTime(time){
+ const clock=ui['world-time'];clock.hidden=time===null;
+ if(time!==null){clock.dateTime=wallClockLabel(time);clock.textContent='Время '+clock.dateTime;}
+}
 const skyClock=bindTimeOfDay({
- checkbox:by('setting-custom-time'),slider:by('setting-time-of-day'),label:by('out-time-of-day'),
+ checkbox:by('setting-custom-time'),automatic:by('setting-auto-time'),slider:by('setting-time-of-day'),label:by('out-time-of-day'),
  range:by('time-of-day-range'),storage:store,route:selectedRoute,
- onChange:(time,opts)=>view?.setTimeOfDay(time,opts),
+ onChange:(time,opts)=>{view?.setTimeOfDay(time,opts);drawWorldTime(time);},
  onSave:saved=>{ui['settings-save-status'].textContent=saved?'Изменения сохраняются на этом устройстве.':'Браузер не разрешил сохранить время после закрытия игры.';},
 });
 const canWipe=()=>summerRain||winterSnow;
@@ -366,7 +374,7 @@ routeSelect.addEventListener('change',()=>{
 });
 function begin(){
  engine=false;lights=false;syncGarage();car=createCar(garage.vehicle);car.surface=routeRoad(0).surface;uiLast=-1;
- view?.resetWindshield();
+ view?.resetWindshield();skyClock.beginTrip();
  audio.unlock();show('driving');
  if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
  drawHud();
@@ -522,6 +530,7 @@ function loop(now){
      if(manual)a.shift=gearShifts.take(car.shiftTime>STEP);
      stepCar(car,a,STEP,routeRoad(car.s));accumulator-=STEP;
    }
+   skyClock.advance(drivingClock.delta(now,!document.hidden));
    if(elapsed-uiLast>.050){drawHud();uiLast=elapsed;}
    if(elapsed-audioLast>.035){audio.update(car,a,camera==='cockpit',summerRain?RAIN_LEVEL:0);audioLast=elapsed;}
  }
@@ -532,7 +541,7 @@ function loop(now){
  catch(e){console.error(e);if(state==='settings')closeSettings();show('unsupported');return;}
  frameId=requestAnimationFrame(loop);
 }
-syncView();applyPreferences();syncGarage();syncOrbit();car.surface=routeRoad(0).surface;syncRoute();drawHud();initPwa();initFullscreen();
+syncView();applyPreferences();syncGarage();syncOrbit();car.surface=routeRoad(0).surface;syncRoute();drawHud();drawWorldTime(skyClock.current());initPwa();initFullscreen();
 try {
  view=createView(ui.scene,{...prefs,season,winterDusk,winterSnow,summerRain,wiperMode,timeOfDay:skyClock.minutes(),
    onWiperEdge:(edge,weather)=>audio.wiperStroke(edge,state==='driving'&&camera==='cockpit',weather)});

@@ -1,7 +1,9 @@
 import {Color} from 'three';
 
 export const WORLD_TIME_KEY='north-drive.time-of-day.v1';
+export const AUTO_TIME_KEY='north-drive.time-cycle.v1';
 export const DAY_MINUTES=1440;
+export const REAL_SECONDS_PER_GAME_MINUTE=2;
 export const MANUAL_PROBE_LIMIT=2;
 const relativeLatitude=55.6*Math.PI/180;
 const toRadians=Math.PI/180;
@@ -26,6 +28,33 @@ export function writeMinutes(storage,value){
    else storage?.setItem(WORLD_TIME_KEY,String(min));
    return Boolean(storage);
  }catch{return false;}
+}
+export function readAutoTime(storage){
+ try{return storage?.getItem(AUTO_TIME_KEY)==='1';}catch{return false;}
+}
+export function writeAutoTime(storage,on){
+ try{
+   if(on)storage?.setItem(AUTO_TIME_KEY,'1');
+   else storage?.removeItem(AUTO_TIME_KEY);
+   return Boolean(storage);
+ }catch{return false;}
+}
+// Unlike the physics timestep this uses elapsed time between active frames.
+// A long discontinuity (sleep, debugger, context interruption) is not driving.
+export function createDrivingClock(){
+ let previous=null;
+ return {
+   reset(){previous=null;},
+   delta(now,visible){
+     if(!visible||!Number.isFinite(now)){previous=null;return 0;}
+     const seconds=previous===null?0:(now-previous)/1000;
+     previous=now;
+     return seconds>0&&seconds<=5?seconds:0;
+   },
+ };
+}
+export function advanceClockMinute(start,seconds){
+ return (start+Math.floor(Math.max(0,Number.isFinite(seconds)?seconds:0)/REAL_SECONDS_PER_GAME_MINUTE))%DAY_MINUTES;
 }
 export function wallClockLabel(value){
  const min=normalizeMinutes(value);

@@ -16,7 +16,7 @@
    <div id="vignette" aria-hidden="true"></div>
    <p id="fullscreen-status" role="status" hidden></p>
    <header id="hud">
-    <div class="journey"><span class="overline"><i></i> <span id="route-hud-name">СЕВЕРНЫЙ ЛЕС</span></span><strong><span id="distance">0,00</span> <small>КМ</small></strong><time id="trip-time">00:00</time></div>
+    <div class="journey"><span class="overline"><i></i> <span id="route-hud-name">СЕВЕРНЫЙ ЛЕС</span></span><strong><span id="distance">0,00</span> <small>КМ</small></strong><time id="trip-time">00:00</time><time id="world-time" class="world-time" hidden></time></div>
     <div id="cabin-alert" role="status" hidden></div>
     <aside class="tools" aria-label="Управление видом">
      <button id="camera" class="glass" data-view="chase" type="button" title="Сменить камеру (C)" aria-label="Сменить камеру"><span class="camera-prefix">ВИД </span><span id="camera-name">СЗАДИ</span></button>
@@ -140,8 +140,9 @@
         <option value="auto">Авто</option><option value="low">Экономия</option><option value="balanced">Баланс</option><option value="high">Высокое</option>
        </select></label>
        <label class="setting-row toggle-row" for="setting-reduced-motion"><span><strong>Меньше движения</strong><small>Убирает раскачивание салона и движение камеры в меню.</small></span><input id="setting-reduced-motion" type="checkbox" data-pref="reducedMotion" /></label>
-       <label class="setting-row toggle-row" for="setting-custom-time"><span><strong>Своё время суток</strong><small>Без переключателя действует время выбранного маршрута.</small></span><input id="setting-custom-time" type="checkbox" /></label>
-       <label id="time-of-day-range" class="setting-row range-row" for="setting-time-of-day" hidden><span><strong>Время суток</strong><small>Фары включаются в темноте. Время само не меняется.</small></span><span class="range-control"><input id="setting-time-of-day" type="range" min="0" max="1439" step="1" value="720" disabled /><output id="out-time-of-day" for="setting-time-of-day">12:00</output></span></label>
+       <label class="setting-row toggle-row" for="setting-custom-time"><span><strong>Своё время суток</strong><small>Задаёт время или стартовую точку для автоматической смены.</small></span><input id="setting-custom-time" type="checkbox" /></label>
+       <label id="time-of-day-range" class="setting-row range-row" for="setting-time-of-day" hidden><span><strong>Время суток</strong><small>Фары включаются в темноте.</small></span><span class="range-control"><input id="setting-time-of-day" type="range" min="0" max="1439" step="1" value="720" disabled /><output id="out-time-of-day" for="setting-time-of-day">12:00</output></span></label>
+       <label class="setting-row toggle-row" for="setting-auto-time"><span><strong>Автоматическая смена времени</strong><small>За 2 минуты поездки проходит 1 игровой час. В паузе время стоит.</small></span><input id="setting-auto-time" type="checkbox" /></label>
       </section>
       <section id="panel-audio" role="tabpanel" aria-labelledby="tab-audio" tabindex="0" hidden>
        <label class="setting-row toggle-row" for="setting-muted"><span><strong>Без звука</strong><small>Отключает весь звук игры, не сбрасывая громкость.</small></span><input id="setting-muted" type="checkbox" /></label>
