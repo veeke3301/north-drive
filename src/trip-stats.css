@@ -1,0 +1,30 @@
+.stats-card{width:min(560px,calc(100vw - 26px))}
+.stats-card .settings-header{align-items:center}
+#stats-close{min-width:76px;min-height:44px;white-space:nowrap}
+.stats-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.stats-table th,.stats-table td{border-bottom:1px solid #c7d8e526;padding:9px 5px}
+.stats-table thead th{color:#c3d6e5;font-size:12px;font-weight:650;vertical-align:bottom}
+.stats-table th:first-child{text-align:left;padding-left:0}
+.stats-table th small{display:block;color:#a8bed0;font-size:10px;font-weight:550}
+.stats-table :is(td,th):not(:first-child){text-align:right}
+.stats-table tbody th{font-weight:620;font-size:13px;line-height:1.28}
+.stats-table td{font-size:13px;color:#ffe1cc;white-space:nowrap}
+.stats-table tr:last-child>*{border-bottom:0}
+.stats-table thead tr:last-child>*{border-bottom:1px solid #c7d8e54d}
+@media(max-height:310px) and (orientation:landscape){
+ .stats-card .settings-header{padding-block:5px}
+ .stats-table th,.stats-table td{padding-block:4px}
+}
+
+/* Keep all the game actions directly reachable on low landscape phones. */
+@media(max-height:310px) and (orientation:landscape){
+ .home-pane #headline{font-size:clamp(34px,13vh,42px);margin-block:8px 4px;line-height:.84}
+ .home-pane :is(.lead,.spec){display:none}
+}
+@media(min-width:500px) and (max-height:310px) and (orientation:landscape){
+ .home-overlay .home-pane{width:min(100%,440px);max-width:440px}
+ .home-pane .home-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%}
+ .home-actions :is(#start,#pwa-install){grid-column:1/-1}
+ .home-actions .menu-option{gap:4px;padding-inline:4px;font-size:11px}
+ .home-actions .menu-option svg{width:14px;flex-shrink:0}
+}

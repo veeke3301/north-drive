@@ -21,6 +21,8 @@ import {DEFAULT_PREFERENCES,normalizePreferences,readPreferences,writePreference
 import {initPwa} from './pwa.js';
 import {bindPhotoCapture,photoFilename} from './photo-capture.js';
 import {getVehicle,VEHICLES} from './vehicles.js';
+import {createTripStats} from './trip-stats.js';
+import {bindTripStatsPanel} from './trip-stats-panel.js';
 import {readGarage,writeGarage,PAINTS,WHEEL_STYLES,selectedPaint,selectedWheels,selectedCabin,wheelOrbit,wheelZoom} from './garage.js';
 
 const by=id=>document.getElementById(id);
@@ -32,6 +34,9 @@ const tabs=Array.from(ui['settings-dialog'].querySelectorAll('[role=tab]'));
 const mobile=matchMedia('(pointer:coarse)').matches;
 const supportsHaptics=typeof navigator.vibrate==='function'&&mobile;
 const store=()=>{try{return window.localStorage;}catch{return null;}};
+const tripStats=createTripStats(store,VEHICLES.map(vehicle=>vehicle.id));
+window.addEventListener('pagehide',tripStats.flush);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)tripStats.flush();});
 const getSetting=(k,fb)=>{try{return store()?.getItem('north-drive.'+k)??fb;}catch{return fb;}};
 const saveSetting=(k,v)=>{try{store()?.setItem('north-drive.'+k,v);}catch{ /* storage may be disabled */ }};
 let prefs=readPreferences(store());
@@ -309,6 +314,8 @@ function persistPreferences(){
 }
 const drivingClock=createDrivingClock();
 function show(next){
+ if(state==='driving'&&next!=='driving')tripStats.flush();
+ if(next!=='menu')statsPanel.close(false);
  if(state==='paused'&&next!=='paused')photoCapture.reset();
  drivingClock.reset();
  state=next;ui.drive.dataset.state=state;
@@ -512,6 +519,8 @@ ui.wipers.addEventListener('click',cycleWipers);
 ui.headlights.addEventListener('click',cycleDriveHeadlights);
 ui.mute.addEventListener('click',toggleMute);
 ui.retry.addEventListener('click',()=>location.reload());
+const statsPanel=bindTripStatsPanel({dialog:by('stats-dialog'),trigger:by('menu-stats'),closeButton:by('stats-close'),
+ rows:by('vehicle-stats'),status:by('stats-note'),menu:ui.menu,vehicles:VEHICLES,stats:tripStats,canOpen:()=>state==='menu'});
 const photoCapture=bindPhotoCapture({canvas:ui.scene,button:by('save-photo'),status:by('photo-status'),preview:by('photo-preview'),
  canCapture:()=>state==='paused'&&!lost,redraw:()=>view?.redrawLastRoadFrame(),filename:()=>photoFilename(car.vehicleId,camera)});
 
@@ -596,8 +605,11 @@ function loop(now){
    if(manual)a.transmission='manual';
    while(accumulator>=STEP){
      if(manual)a.shift=gearShifts.take(car.shiftTime>STEP);
+     const before=car.distance;
      stepCar(car,a,STEP,routeRoad(car.s));accumulator-=STEP;
+     tripStats.record(car.vehicleId,car.distance-before,car.speed);
    }
+   tripStats.checkpoint(now);
    skyClock.advance(drivingClock.delta(now,!document.hidden));
    if(elapsed-uiLast>.050){drawHud();uiLast=elapsed;}
    if(elapsed-audioLast>.035){audio.update(car,a,camera==='cockpit',summerRain?RAIN_LEVEL:0);audioLast=elapsed;}

@@ -75,6 +75,7 @@
       <button id="start" type="button">НАЧАТЬ ПОЕЗДКУ <span aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" focusable="false"><path d="M3.5 12.5 12 4M5.5 4H12v6.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
       <button id="menu-settings" type="button" class="glass menu-option"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false"><path stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M3 5h14M3 10h14M3 15h14M7 3v4m6 1v4m-5 1v4"/></svg>Параметры</button>
       <button id="menu-garage" type="button" class="glass menu-option"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" focusable="false" aria-hidden="true"><path d="M3 16V8l7-4 7 4v8M6 16v-5h8v5M6 13h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Гараж</button>
+      <button id="menu-stats" class="glass menu-option" type="button" aria-haspopup="dialog"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" focusable="false" aria-hidden="true"><path d="M4 16h12M6 13V9m4 4V5m4 8V7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Статистика</button>
       <button class="glass menu-option" data-fullscreen-toggle type="button" aria-pressed="false"><span data-fullscreen-label>Во весь экран</span></button>
       <button id="pwa-install" type="button" class="glass menu-option" hidden>Установить игру</button>
      </div>
@@ -130,6 +131,21 @@
      <button id="exit" class="action secondary" type="button">В ГЛАВНОЕ МЕНЮ</button>
     </section>
    </div>
+   <dialog id="stats-dialog" class="settings-card stats-card" aria-labelledby="stats-heading" aria-describedby="stats-note">
+    <div class="settings-inner">
+     <header class="settings-header">
+      <div><p class="overline"><i></i> NORTH DRIVE</p><h2 id="stats-heading">Статистика</h2></div>
+      <button id="stats-close" class="glass" type="button">Готово</button>
+     </header>
+     <div class="settings-scroll" tabindex="0" role="region" aria-label="Статистика автомобилей">
+      <table class="stats-table">
+       <thead><tr><th scope="col">Автомобиль</th><th scope="col">Пробег <small>км</small></th><th scope="col">Макс. скорость <small>км/ч</small></th></tr></thead>
+       <tbody id="vehicle-stats"></tbody>
+      </table>
+     </div>
+     <footer class="settings-footer"><p id="stats-note">Пробег и лучшая скорость хранятся только в этом браузере.</p></footer>
+    </div>
+   </dialog>
    <dialog id="settings-dialog" class="settings-card" aria-labelledby="settings-heading">
     <div class="settings-inner">
      <header class="settings-header">
