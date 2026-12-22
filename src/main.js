@@ -280,6 +280,8 @@ function applyPreferences(){
  ui.drive.dataset.quality=prefs.quality;
  ui.drive.dataset.qualityProfile=qualityProfile(prefs.quality,mobile).key;
  ui.drive.dataset.touchMode=prefs.touchMode;
+ ui.drive.style.setProperty('--touch-scale',String(prefs.touchSize/100));
+ ui.drive.style.setProperty('--touch-glass-alpha',String(prefs.touchOpacity/100));
  const manual=prefs.transmission==='manual';
  ui.drive.dataset.transmission=prefs.transmission;
  by('touch-shifts').hidden=!manual;by('manual-hints').hidden=!manual;

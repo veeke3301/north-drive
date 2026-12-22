@@ -43,3 +43,17 @@ test('graphic profiles are ordered and automatic resolution starts lighter on ph
   low.scale = 999;
   assert.ok(qualityProfile('low',false).scale < 1);
 });
+
+test('touch appearance is bounded and round-trips with legacy controls',()=>{
+ const legacy={touchMode:'wheel',swapSides:true,transmission:'manual',engine:35};
+ const before=normalizePreferences(legacy);
+ assert.equal(before.touchSize,100);assert.equal(before.touchOpacity,100);
+ for(const k of Object.keys(legacy))assert.equal(before[k],legacy[k]);
+ const s=storage();
+ assert.ok(writePreferences(s,{...legacy,touchSize:123.9,touchOpacity:72.4}));
+ const restored=readPreferences(s);
+ assert.equal(restored.touchSize,124);assert.equal(restored.touchOpacity,72);
+ for(const k of Object.keys(legacy))assert.equal(restored[k],legacy[k]);
+ assert.deepEqual([normalizePreferences({touchSize:0}).touchSize,normalizePreferences({touchOpacity:200}).touchOpacity],[80,100]);
+ assert.deepEqual([normalizePreferences({touchSize:Infinity}).touchSize,normalizePreferences({touchOpacity:'85'}).touchOpacity],[100,100]);
+});

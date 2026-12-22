@@ -1,10 +1,10 @@
 export const PREFERENCE_KEY='north-drive.preferences.v1';
 export const DEFAULT_PREFERENCES=Object.freeze({
  quality:'auto',volume:100,engine:100,environment:100,steering:100,touchMode:'buttons',transmission:'auto',
- swapSides:false,reducedMotion:false,haptics:false,dryFog:false,
+ swapSides:false,reducedMotion:false,haptics:false,touchSize:100,touchOpacity:100,dryFog:false,
 });
 const choice={quality:['auto','low','balanced','high'],touchMode:['buttons','wheel'],transmission:['auto','manual']};
-const ranges={volume:[0,100],engine:[0,100],environment:[0,100],steering:[55,135]};
+const ranges={volume:[0,100],engine:[0,100],environment:[0,100],steering:[55,135],touchSize:[80,125],touchOpacity:[70,100]};
 export function normalizePreferences(raw){
  const cfg={...DEFAULT_PREFERENCES};
  if(!raw||typeof raw!=='object')return cfg;
