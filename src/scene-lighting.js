@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {DUSK_CLIMATE,DUSK_ROUTE} from './winter-dusk.js';
 import {RAIN_CLIMATE,RAIN_ROUTE} from './summer-rain.js';
+import {DRY_FOG_KEYS,makeDryFogClimate} from './dry-fog.js';
 
 const CLIMATES=Object.freeze({
  winter:Object.freeze({
@@ -16,13 +17,18 @@ const CLIMATES=Object.freeze({
    fogCold:0xaac6d5,fogWarm:0xd1c9b0,desktopFog:.0077,mobileFog:.0095,
  }),
 });
+const FOG_CLIMATES=Object.freeze({
+ [DRY_FOG_KEYS.winter]:makeDryFogClimate(CLIMATES.winter,'winter'),
+ [DRY_FOG_KEYS.summer]:makeDryFogClimate(CLIMATES.summer,'summer'),
+});
 const up=new T.Vector3(0,1,0);
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
 const smooth=x=>x*x*(3-2*x);
 const color=hex=>new T.Color(hex);
 const SHADOW_HALF=25;
 export function climateProfile(season){
- return season===DUSK_ROUTE?DUSK_CLIMATE:season===RAIN_ROUTE?RAIN_CLIMATE:season==='summer'?CLIMATES.summer:CLIMATES.winter;
+ return (Object.hasOwn(FOG_CLIMATES,season)?FOG_CLIMATES[season]:null)??
+   (season===DUSK_ROUTE?DUSK_CLIMATE:season===RAIN_ROUTE?RAIN_CLIMATE:season==='summer'?CLIMATES.summer:CLIMATES.winter);
 }
 
 // One camera-centered sky draw, with the same four broad noise octaves as

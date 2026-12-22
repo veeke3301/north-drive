@@ -15,6 +15,7 @@ import {createCar,resetCar,stepCar} from './physics.js';
 import {makeShiftQueue,SHIFT_KEYS,SHIFT_PEDALS} from './manual-transmission.js';
 import {MAPS,normalizeSeason,readSeason,writeSeason} from './season.js';
 import {roadForWetMode} from './wet-road.js';
+import {dryFogAvailable} from './dry-fog.js';
 import {DEFAULT_PREFERENCES,normalizePreferences,readPreferences,writePreferences,qualityProfile} from './preferences.js';
 import {initPwa} from './pwa.js';
 import {getVehicle,VEHICLES} from './vehicles.js';
@@ -295,6 +296,7 @@ function applyPreferences(){
    if(f.type==='checkbox')f.checked=value;else f.value=String(value);
    const out=by('out-'+f.dataset.pref);if(out)out.value=value+'%';
  }
+ syncDryFog();
 }
 function persistPreferences(){
  const saved=writePreferences(store(),prefs);
@@ -322,6 +324,15 @@ let summerRain=season==='summer'&&readSummerRain(store());
 let routeRoad=roadForWetMode(season,summerRain);
 let wiperMode=normalizeRainWiper(getSetting('wiperMode','auto'));
 const selectedRoute=()=>winterSnow?SNOW_ROUTE:winterDusk?DUSK_ROUTE:summerRain?RAIN_ROUTE:season;
+const fogToggle=by('setting-dry-fog'),fogNote=by('setting-dry-fog-note'),fogTag=by('route-fog-tag'),clearFogNote=fogNote.textContent;
+function syncDryFog(){
+ const available=dryFogAvailable(selectedRoute()),active=available&&prefs.dryFog;
+ fogToggle.disabled=!available;fogToggle.checked=active;
+ const note=available?clearFogNote:'Для этого варианта действует собственная погода.';
+ if(fogNote.textContent!==note)fogNote.textContent=note;
+ fogTag.hidden=!active;ui.drive.dataset.dryFog=String(active);
+ view?.setDryFog(active);
+}
 function drawWorldTime(time){
  const clock=ui['world-time'];clock.hidden=time===null;
  if(time!==null){clock.dateTime=wallClockLabel(time);clock.textContent='Время '+clock.dateTime;}
@@ -360,7 +371,7 @@ function syncRoute(){
    'Снег ложится на стекло в сумерках. Дворники: кнопка рядом с камерой или E.':
    winterDusk?'Синие сумерки в тайге, снег в свете фар.':summerRain?
    'Мокрая дорога, дождь и рабочие дворники. Режим щёток: кнопка рядом с камерой или E.':season==='winter'?winterDescription:map.description;
- view?.setSeason(season);view?.setWinterDusk(winterDusk);view?.setWinterSnow(winterSnow);view?.setSummerRain(summerRain);syncWiperControls();skyClock.refresh();
+ view?.setSeason(season);view?.setWinterDusk(winterDusk);view?.setWinterSnow(winterSnow);view?.setSummerRain(summerRain);syncDryFog();syncWiperControls();skyClock.refresh();
 }
 routeSelect.addEventListener('change',()=>{
  if(state!=='menu'){routeSelect.value=selectedRoute();return;}
@@ -435,6 +446,7 @@ ui['settings-reset'].addEventListener('click',()=>{
 ui['setting-muted'].addEventListener('change',e=>setMute(e.currentTarget.checked));
 for(const f of fields)f.addEventListener('input',()=>{
  const key=f.dataset.pref,value=f.type==='checkbox'?f.checked:f.type==='range'?f.valueAsNumber:f.value;
+ if(key==='dryFog'&&f.disabled)return;
  if(key==='touchMode'||key==='swapSides'||key==='transmission')release();
  prefs=normalizePreferences({...prefs,[key]:value});applyPreferences();persistPreferences();
 });

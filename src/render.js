@@ -20,6 +20,7 @@ import {makeWindshield} from './windshield-film.js';
 import {makeWetAsphalt} from './wet-asphalt.js';
 import {normalizeSeason,roadForSeason,terrainForSeason} from './season.js';
 import {createSceneLighting,createRoadSurface,climateProfile} from './scene-lighting.js';
+import {dryFogLightingKey} from './dry-fog.js';
 import {normalizeMinutes,reflectionMinute,resolveTimeOfDay} from './time-of-day.js';
 import {createWinterLowBeams,duskLightingKey} from './winter-dusk.js';
 import {createWinterLanterns} from './winter-lanterns.js';
@@ -320,15 +321,15 @@ export function createView(canvas,options={}){
  }
  
  const chunks=new Map();
- let season='winter',winterDusk=false,summerRain=false,winterSnow=false,activeRoad=roadForSeason(season),activeTerrain=terrainForSeason(season);
+ let season='winter',winterDusk=false,summerRain=false,winterSnow=false,dryFog=false,activeRoad=roadForSeason(season),activeTerrain=terrainForSeason(season);
  let rainField=null,windshield=null,glassCabin=null,glassWeather=null,rainMat=null,rainKey=null,lastWeatherFrame=null;
  let wiperMode=normalizeRainWiper(options.wiperMode);
  const raining=()=>season==='summer'&&summerRain;
  const snowing=()=>season==='winter'&&winterSnow;
- const climate=()=>raining()?RAIN_ROUTE:duskLightingKey(season,winterDusk||winterSnow);
+ const climate=()=>dryFogLightingKey(raining()?RAIN_ROUTE:duskLightingKey(season,winterDusk||winterSnow),dryFog);
  let minutes=null,probeMinute=null,lightClock=resolveClock(null),roadProbe={key:climate()};
  function resolveClock(at){
-   const key=climate(),base=climateProfile(key),day=climateProfile(key===RAIN_ROUTE?key:season);
+   const key=climate(),base=climateProfile(key),day=key===RAIN_ROUTE||base.dryFog?base:climateProfile(season);
    return resolveTimeOfDay({minutes:at,base,day,season,defaultBeam:season==='winter'&&(winterDusk||winterSnow)});
  }
  function refreshLighting(){
@@ -374,6 +375,12 @@ export function createView(canvas,options={}){
  function setWiperMode(mode){
    wiperMode=normalizeRainWiper(mode);
    windshield?.configure({wipers:wiperMode});
+ }
+ function setDryFog(on){
+   const next=Boolean(on);
+   if(next===dryFog)return;
+   const previous=climate();dryFog=next;
+   if(climate()!==previous)refreshLighting();
  }
  function setSummerRain(on){
    const next=Boolean(on);
@@ -581,6 +588,7 @@ export function createView(canvas,options={}){
      garage:garageView&&{...garageView,vehicle:rigID,wheelStyle:rigWheelStyle,paintHex:rig.paint.color.getHex(),dimensions:rig.dimensions,spots:showroom.spots.map(x=>x.intensity)},
      geometries:gl.info.memory.geometries, drawCalls:gl.info.render.calls,
      triangles:gl.info.render.triangles,clock:{minutes,probeMinute,sunHeight:lightClock.sunHeight,headlights:lightClock.beam},dusk:{selected:winterDusk,...winterLights.diagnostics(),lantern:winterLanterns.diagnostics()},reflections:reflection.diagnostics(),
+     fog:{selected:Boolean(lightClock.climate.dryFog),key:climate(),density:lighting.fog.density},
      rain:{selected:raining(),streaks:rainField?.mesh.visible?rainField.count():0,pavement:rainMat?.coat?'reflected':rainMat?'damp':'dry',
        glass:raining()&&windshield?.mesh.visible?windshield.reads():null,wipers:wiperMode},
      snowfall:{selected:snowing(),points:snowMesh.visible?snowGeo.drawRange.count:0,
@@ -590,6 +598,7 @@ export function createView(canvas,options={}){
  setWinterDusk(options.winterDusk);
  setWinterSnow(options.winterSnow);
  setSummerRain(options.summerRain);
+ setDryFog(options.dryFog);
  setTimeOfDay(options.timeOfDay);
- return {frame,getDiagnostics,setSettings,setVehicle,setCabinOption,setSeason,setWinterDusk,setWinterSnow,setSummerRain,setWiperMode,setTimeOfDay,resetWindshield,setLightingSeason:lighting.setSeason};
+ return {frame,getDiagnostics,setSettings,setVehicle,setCabinOption,setSeason,setWinterDusk,setWinterSnow,setSummerRain,setDryFog,setWiperMode,setTimeOfDay,resetWindshield,setLightingSeason:lighting.setSeason};
 }
