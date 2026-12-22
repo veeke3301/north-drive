@@ -40,10 +40,14 @@ test('left and right grips follow physical rim; selector hand mirrored by steeri
    };
    advance(3);const hands=rig.read.grip.map(p=>p.slice());
    const back=wheel.quaternion.clone().invert();
-   for(const p of hands){
+   for(const [i,p] of hands.entries()){
      const x=new T.Vector3(...p).sub(wheel.position).applyQuaternion(back);
      assert.ok(Math.abs(Math.hypot(x.x,x.y)-.189)<.001);
-     assert.ok(Math.abs(x.z-.032)<.001);
+     // Compare against the actual cambered local section of the rotated
+     // wheel, not a flat disk: the guiding hand can feed the rim.
+     const sample=Math.atan2(x.y,x.x)-steer,rest=i===0?Math.PI*.955:Math.PI*.045;
+     const z=.032+.003*(Math.sin(sample*2)-Math.sin(rest*2));
+     assert.ok(Math.abs(x.z-z)<.001);
    }
    car.gear=2;advance(12);
    assert.ok(rig.read.selectorReach>.97 && rig.read.selector<-.10);

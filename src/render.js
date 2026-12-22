@@ -1,3 +1,4 @@
+import {addRuralUtilityLines} from './rural-utility-lines.js';
 import {addRoutePanel} from './route-panels.js';
 import {applyTurnSignals,readTurnSignals} from './turn-signals.js';
 import {driveHeadlightStrength} from './drive-headlights.js';
@@ -219,6 +220,8 @@ function createChunk(i,mobile,winterLanterns){
  addWinterCurveGuides({group,index:i,point,terrain:groundAt});
  addRoutePanel({group,index:i,season:'winter',road:sampleRoad,terrain:groundAt,point});
  addWinterHomestead({group,index:i,point,terrain:groundAt,surfaces:group.children.slice(1,3)});
+ addRuralUtilityLines({group,index:i,season:'winter',road:sampleRoad,terrain:terrainElevation,point,
+   trees:[...vegetation.spruce,...vegetation.birch,vegetation.spruceFar,vegetation.birchFar]});
  return group;
 }
 

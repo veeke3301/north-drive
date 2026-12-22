@@ -61,3 +61,41 @@ test('both tree detail tiers share instanced meshes between summer chunks',()=>{
    assert.ok(sceneTrees>30);
  }
 });
+
+test('summer birch atlas has real foliage gaps, an opaque trunk and one shared depth-writing material',async()=>{
+ const {birchFanUV,BIRCH_ATLAS_WIDTH:w,BIRCH_ATLAS_HEIGHT:h,BIRCH_BARK_UV,paintBirchAtlas,getSummerBirchMaterial}=await import('../src/birch-foliage.js');
+ const image=paintBirchAtlas();
+ assert.equal(image.length,131072);assert.deepEqual(paintBirchAtlas(),image);
+ const at=(x,y)=>(y*w+x)*4;
+ for(let tile=0;tile<4;tile++){
+   let canopy=0;
+   for(let j=0;j<64;j++)for(let i=0;i<64;i++){
+     if(image[at(tile*64+i,j)+3]>=77)canopy++;
+     if(i===0||i===63||j===0||j===63)assert.equal(image[at(tile*64+i,j)+3],0,'Atlas tiles must not bleed across their edges');
+   }
+   assert.ok(canopy>4096*.43&&canopy<4096*.63);
+   const from=birchFanUV(tile,0,0),to=birchFanUV(tile,1,1);
+   assert.ok(from[0]>=tile/4&&to[0]<(tile+1)/4&&from[1]>0&&to[1]<.5);
+ }
+ const bark=at(Math.floor(BIRCH_BARK_UV[0]*w),Math.floor(BIRCH_BARK_UV[1]*h));
+ assert.deepEqual([...image.slice(bark,bark+4)],[255,255,255,255]);
+ const mat=getSummerBirchMaterial();
+ assert.equal(mat,getSummerBirchMaterial());
+ assert.deepEqual(mat.map.image.data,image);
+ assert.equal(mat.alphaTest,.30);assert.equal(mat.transparent,false);assert.equal(mat.depthWrite,true);
+ assert.equal(mat.map.generateMipmaps,true);
+ const assets=getSummerAssets(), birches=new Set([...assets.birch,assets.birchFar]);
+ for(const [mesh,limit] of [...assets.birch.map(g=>[g,840]),[assets.birchFar,290]]){
+   assert.ok(mesh.index.count/3<=limit);
+   const uv=mesh.getAttribute('uv');
+   assert.equal(uv.count,mesh.getAttribute('position').count);
+   assert.ok(uv.array.every(v=>Number.isFinite(v)&&v>=0&&v<=1));
+   assert.ok([...uv.array].some(v=>v===.75),'Trunk remains opaque in the same geometry draw');
+ }
+ for(const tile of [0,5,9,10,12,16]){
+   for(const chunk of [createSummerChunk(tile,true),createSummerChunk(tile,false)]){
+     for(const m of chunk.children.filter(o=>birches.has(o.geometry)))assert.equal(m.material,mat);
+     assert.ok(chunk.children.filter(o=>o.material===mat).length<=3);
+   }
+ }
+});

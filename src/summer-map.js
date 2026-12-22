@@ -1,3 +1,5 @@
+import {getSummerBirchMaterial} from './birch-foliage.js';
+import {addRuralUtilityLines} from './rural-utility-lines.js';
 import {wetRoadUV} from './wet-asphalt.js';
 import {addRoutePanel} from './route-panels.js';
 import * as T from 'three';
@@ -155,9 +157,10 @@ export function createSummerChunk(index,mobile,texture,pavement=summerRoadMateri
      if(crossingChannel(crossing,s,o)>1.46)houses[((at+index*2)%3+3)%3].push([...point(s,o,ground(s,o,h)-.07,h),1,1,1,yaw]);
    }
  }
- birch.forEach((v,i)=>batch(group,summerAssets.birch[i],natural,v,!mobile));
+ const birchMat=getSummerBirchMaterial();
+ birch.forEach((v,i)=>batch(group,summerAssets.birch[i],birchMat,v,!mobile));
  batch(group,summerAssets.pine,natural,pine,!mobile);
- batch(group,summerAssets.birchFar,natural,farBirch);
+ batch(group,summerAssets.birchFar,birchMat,farBirch);
  batch(group,summerAssets.pineFar,natural,farPine);
  batch(group,summerAssets.grass,brushMat,grass);
  houses.forEach((v,i)=>batch(group,summerAssets.homes[i],natural,v,!mobile));
@@ -167,5 +170,7 @@ export function createSummerChunk(index,mobile,texture,pavement=summerRoadMateri
  addRoutePanel({group,index,season:'summer',road,terrain:ground,point});
  addSummerCrossing({group,crossing,mobile,point,road});
  if(index===16)addSummerFieldAccess({group,index,field,road,terrain:ground,point,surfaces:group.children.slice(1,3),vegetation:[...summerAssets.birch,summerAssets.pine,summerAssets.birchFar,summerAssets.pineFar,summerAssets.grass]});
+ addRuralUtilityLines({group,index,season:'summer',road,terrain,point,
+   trees:[...summerAssets.birch,summerAssets.pine,summerAssets.birchFar,summerAssets.pineFar]});
  return group;
 }

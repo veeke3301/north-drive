@@ -1,5 +1,6 @@
-import {BufferGeometry,Float32BufferAttribute,IcosahedronGeometry,Color} from 'three';
+import {BufferGeometry,Float32BufferAttribute,Color} from 'three';
 import {seeded} from './road.js';
+import {birchFanUV,BIRCH_BARK_UV} from './birch-foliage.js';
 const TAU=Math.PI*2;
 const point=(x=0,y=0,z=0)=>[x,y,z];
 const lerp=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
@@ -11,22 +12,22 @@ const normalize=a=>scale(a,1/(Math.hypot(...a)||1));
 const axis=a=>[Math.cos(a),0,Math.sin(a)];
 const colour=hex=>new Color(hex);
 const clamp=(v,l,h)=>Math.max(l,Math.min(v,h));
-const poly=Array.from({length:2},(_,i)=>new IcosahedronGeometry(1,i).getAttribute('position').array);
-const birchLeaf=[0x526c32,0x59753a,0x526e39,0x657d3d,0x728a47].map(colour);
+const birchLeaf=[0x617b3e,0x567841,0x648345,0x6d8544,0x819454].map(colour);
 const pineLeaf=[0x335744,0x3f6344,0x476947,0x3d5d42,0x516f4a].map(colour);
 const paleBark=colour(0xcdc6b3),greyBark=colour(0x9a967e),scar=colour(0x514c38);
 const pineBark=colour(0x73563c),youngBark=colour(0xa57d50);
 const occlusion=colour(0x283b25);
 const mixScalar=(a,b,t)=>a+(b-a)*t;
 
-function builder(){
- const pos=[],rgb=[],idx=[];
- const add=(p,c)=>{pos.push(...p);rgb.push(c.r,c.g,c.b);return pos.length/3-1;};
+function builder(leafCards){
+ const pos=[],rgb=[],idx=[],uv=[];
+ const add=(p,c,tex=BIRCH_BARK_UV)=>{pos.push(...p);rgb.push(c.r,c.g,c.b);if(leafCards)uv.push(...tex);return pos.length/3-1;};
  const tri=(a,b,c)=>idx.push(a,b,c);
  function build(kind,far){
    const geo=new BufferGeometry();
    geo.setAttribute('position',new Float32BufferAttribute(pos,3));
    geo.setAttribute('color',new Float32BufferAttribute(rgb,3));
+   if(kind==='birch')geo.setAttribute('uv',new Float32BufferAttribute(uv,2));
    geo.setIndex(idx);geo.computeVertexNormals();geo.computeBoundingSphere();
    geo.userData={kind,far};return geo;
  }
@@ -50,35 +51,29 @@ function stem(g,centers,widths,sides,paint){
    rings.push(ring);
  }
 }
-// Connected leaf masses are perturbed by coherent local directions so
-// neighbouring faces share both their vertices and colour.
-function lobe(g,center,radii,yaw,base,detail,phase){
- const source=poly[detail],vertices=new Map(),paint=new Color(),cx=Math.cos(yaw),sz=Math.sin(yaw);
- let pending=[];
- for(let k=0;k<source.length;k+=3){
-   const d=[source[k],source[k+1],source[k+2]],key=d.join(',');
-   let id=vertices.get(key);
-   if(id===undefined){
-     const x=d[0],y=d[1],z=d[2];
-     const billow=.94+.15*Math.sin(x*6.2+phase+.9*y)*Math.sin(z*5.6-y*3.1-phase)+.066*Math.cos(8.9*y+z*2.7+phase);
-     const X=x*radii[0]*billow,Z=z*radii[2]*billow;
-     const Y=y*radii[1]*(y>0?billow:mixScalar(1,billow,.56));
-     paint.copy(occlusion).lerp(base,clamp(.83+y*.22+Math.sin(x*7.3+z*4.4+phase)*.08,.41,1))
-       .multiplyScalar(clamp(1.02+y*.15-x*.067+.07*Math.sin(z*18.1+y*16.5+x*8.6),.69,1.31));
-     id=g.add([center[0]+cx*X-sz*Z,center[1]+Y,center[2]+sz*X+cx*Z],paint);
-     vertices.set(key,id);
-   }
-   pending.push(id);
-   if(pending.length===3){g.tri(...pending);pending=[];}
+// Two intersecting, cupped branch fans use the baked leaf cutouts. A
+// silhouette has real gaps instead of the solid faces of a sphere.
+function leafFan(g,root,a,len,width,lift,roll,base,tile,far){
+ const directions=axis(a),across=axis(a+Math.PI*.5);
+ const pos=(u,v)=>{
+   const w=Math.sin(u*Math.PI*.85+.18)*width*(1-.18*u);
+   return [
+     clamp(root[0]+directions[0]*u*len+across[0]*w*v,-.365,.365),
+     root[1]+u*lift+Math.sin(u*Math.PI)*.016+w*v*roll,
+     clamp(root[2]+directions[2]*u*len+across[2]*w*v,-.365,.365)
+   ];
+ };
+ const ink=(u,v)=>occlusion.clone().lerp(base,clamp(.72+.24*u+.055*v,0,1))
+   .multiplyScalar(.97+.16*u+.05*v);
+ const vert=(u,v)=>g.add(pos(u,v),ink(u,v),birchFanUV(tile,(v+1)*.5,u));
+ if(far){
+   const a=vert(0,-1),b=vert(1,-1),c=vert(1,1),d=vert(0,1),e=vert(.50,0);
+   g.tri(a,b,e);g.tri(b,c,e);g.tri(c,d,e);g.tri(d,a,e);
+ }else{
+   const i=[];
+   for(const u of [0,.5,1])for(const v of [-1,0,1])i.push(vert(u,v));
+   for(const j of [0,1,3,4]){g.tri(i[j],i[j+3],i[j+4]);g.tri(i[j],i[j+4],i[j+1]);}
  }
-}
-function raggedEdge(g,from,to,angle,w,base,rng){
- const across=axis(angle+Math.PI*.5);
- const paint=base.clone().multiplyScalar(.82+rng()*.23);
- const mid=lerp(from,to,.50);mid[1]+=.008+rng()*.017;
- const i=g.add(from,paint),j=g.add(travel(mid,across,w),base),k=g.add(to,base);
- const l=g.add(travel(mid,across,-w*.82),paint);
- g.tri(i,j,k);g.tri(k,l,i);
 }
 function birch(g,rng,seed,far){
  const bend=(rng()-.36)*.114,drift=(rng()-.60)*.108,narrow=seed%2===0?.92:1.04;
@@ -99,22 +94,21 @@ function birch(g,rng,seed,far){
    const tip=add(travel(base,d,length),point(0,(1-y)*(.42+rng()*.10),0));
    stem(g,[base,elbow,tip],[.0073*(1-y)+.003,.0044*(1-y)+.0014,.0011],far?3:4,
      (i,j)=>bark(7+i*2,j,a).lerp(greyBark,i*.16));
-   const spread=.071+.024*(1-t)+rng()*.024;
+   const spread=.062+.023*(1-t)+rng()*.024;
    const bg=birchLeaf[(j+seed)%birchLeaf.length];
-   const core=lerp(elbow,tip,.45);core[1]+=.036;
-   lobe(g,core,[spread*1.28,.083+.035*(1-t),spread*.94],a,bg,far?0:1,a+j*.74);
-   const outer=lerp(elbow,tip,.97);outer[1]+=.019;
-   lobe(g,outer,[spread*.86,.068+.033*(1-t),spread*.77],a,bg,0,a+1.9);
-   if(!far)for(let k=0;k<5;k++){
-     const q=a+((k%2?1:-1)*(.51+.28*k)),forward=axis(q);
-     const center=lerp(elbow,tip,.30+k*.14),jag=travel(center,forward,spread*(.88+rng()*.48));
-     jag[1]+=.03+rng()*.055;
-     raggedEdge(g,center,jag,q,.018+rng()*.014,bg,rng);
+   for(let k=0;k<(far?2:3);k++){
+     const anchor=lerp(elbow,tip,.05+k*.34),turn=a+(k===1?-1:1)*(.52+.20*k)+(.44*rng()-.22);
+     const len=spread*(1.70+rng()*.50),wide=spread*(.77+rng()*.26);
+     const rise=.020+(1-t)*.027+rng()*.028;
+     const tile=(j+k+seed)%4;
+     leafFan(g,anchor,turn,len,wide,rise,(k===1?-1:1)*(.26+rng()*.52),bg,tile,far);
+     leafFan(g,anchor,turn+(.92+(k%2?-.21:.21)),len*.87,wide*.81,rise*.89,-.30-rng()*.52,bg,(tile+1)%4,far);
    }
  }
- const crown=trunk(.911);
- lobe(g,crown,[narrow*.079,.082,narrow*.075],start,birchLeaf[2],far?0:1,start+2.9);
+ const crown=trunk(.855);
+ for(let i=0;i<2;i++)leafFan(g,crown,start+i*2.35,.105,.065,.132,.52-i*.79,birchLeaf[2+i],i+1,far);
 }
+
 function needles(g,from,to,w,bush,base,shade,rng){
  const d=normalize([to[0]-from[0],0,to[2]-from[2]]);
  const normal=[-d[2],0,d[0]],p=lerp(from,to,.50+rng()*.16);
@@ -165,7 +159,7 @@ function pine(g,rng,far){
  }
 }
 export function growSummerTree(seed,kind,far=false){
- const rng=seeded(seed),g=builder();
+ const rng=seeded(seed),g=builder(kind==='birch');
  if(kind==='birch')birch(g,rng,seed,far);else pine(g,rng,far);
  return g.build(kind,far);
 }

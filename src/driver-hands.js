@@ -129,8 +129,10 @@ function gloveGeometries(){
  const body=mergeGeometries(core);for(const g of core)g.dispose();
  gloveShape=[body,panel];return gloveShape;
 }
-const sleeveRadii=[[.041,.035],[.040,.034],[.037,.031],[.034,.029],[.034,.029],
- [.033,.028],[.030,.025],[.026,.022],[.022,.019],[.021,.018],[.020,.016]];
+// The elbow is narrower than the upper forearm; a close cuff rather than a
+// constant-width tube brings out the anatomical taper without growing the mesh.
+const sleeveRadii=[[.043,.035],[.040,.033],[.034,.029],[.030,.026],[.032,.026],
+ [.034,.0265],[.029,.023],[.0235,.0187],[.022,.018],[.020,.0165],[.020,.016]];
 const sleeveSides=10;
 function makeArm(left){
  const root=new T.Group(),hand=new T.Group(),[body,detail]=gloveGeometries();
@@ -148,7 +150,7 @@ function makeArm(left){
  return {root,hand,sleeve,sections,wrist:vec(),elbow:vec(),shoulder:vec(),approach:vec(),
    grip:vec(),target:vec(),radial:vec(),y:vec(),x:vec(),z:vec(),rotation:new T.Quaternion(),reach:new T.Quaternion(),basis:new T.Matrix4()};
 }
-const forearmStations=[.255,.46,.77,.937,.99,1],sleeveHandle=vec();
+const forearmStations=[.20,.46,.74,.92,.99,1],sleeveHandle=vec();
 function poseSleeve(arm){
  const {sections:s,shoulder,elbow,wrist,approach}=arm;
  s[0].p.copy(shoulder);s[1].p.copy(shoulder).lerp(elbow,.43);s[2].p.copy(shoulder).lerp(elbow,.79);
@@ -213,8 +215,8 @@ export function makeDriverHands(cfg,wheel,radius){
  const root=new T.Group(),brake=brakeControl(cfg),selector=selectorControl(cfg),left=makeArm(true),right=makeArm(false),action=makeDriverAction();
  root.add(left.root,right.root);
  const sign=Math.sign(cfg.driverX),centerHand=sign<0?right:left;
- const wheelPlane=new T.Quaternion(),rotationZ=new T.Quaternion();
- const wheelNormal=vec(),steerUp=vec(),gearTarget=vec(),brakeTarget=vec();
+ const wheelPlane=new T.Quaternion(),rotationZ=new T.Quaternion(),actualZ=new T.Quaternion();
+ const wheelNormal=vec(),steerUp=vec(),gearTarget=vec(),brakeTarget=vec(),shiftA=vec(),shiftB=vec();
  const read={mode:'wheel',steering:0,grip:[[],[]],selectorReach:0,brakeReach:0,control:0,selector:0};
 
  function update(state,angle,dt,active=true){
@@ -223,7 +225,15 @@ export function makeDriverHands(cfg,wheel,radius){
    if(!active)return;
    angle=finite(angle);
    wheelPlane.copy(wheel.quaternion);
-   rotationZ.setFromAxisAngle(Z,angle);
+   // The driver feeds the rim through the palms at large steering angles.
+   // Small inputs stay attached to the same point; near lock the upper wrist
+   // remains beside the dial instead of turning over the top of the wheel.
+   const run=Math.abs(angle),onset=.38,span=.30;
+   // Pulling hand stays fixed on the rotating wheel. The guiding hand
+   // initially moves with it, then feeds the rim back through its grip.
+   const advance=run<=onset?run:onset+span*Math.tanh((run-onset)/span);
+   const upperArc=Math.sign(angle)*(advance-.31*ease(clamp01((run-.77)/.75)));
+   actualZ.setFromAxisAngle(Z,angle);
    wheelNormal.copy(Z).applyQuaternion(wheelPlane);
    steerUp.copy(UP).applyQuaternion(wheelPlane);
    brake.pivot.rotation.x=brake.switch?-.20*pose.brake:.29*clamp01(state.driftBlend);
@@ -233,8 +243,18 @@ export function makeDriverHands(cfg,wheel,radius){
    const leverHand=brake.left?left:right;
    for(const [arm,isLeft] of [[left,true],[right,false]]){
      const xdir=isLeft?-1:1,base=isLeft?Math.PI*.955:Math.PI*.045;
+     const gripAngle=(isLeft?angle<0:angle>0)?upperArc:angle;
+     rotationZ.setFromAxisAngle(Z,gripAngle);
      arm.radial.set(Math.cos(base),Math.sin(base),0).applyQuaternion(rotationZ).applyQuaternion(wheelPlane);
      arm.grip.copy(wheel.position).addScaledVector(arm.radial,radius+.016).addScaledVector(wheelNormal,.032);
+     if(gripAngle!==angle){
+       // The textured rim is not exactly planar. Retain the proven neutral
+       // finger offset as the contact moves to another physical rim section.
+       const t=base+gripAngle-angle,flatten=cfg.wheel==='e34-sport'?-.035*radius:0;
+       shiftA.set(0,flatten*Math.sin(t),.003*Math.sin(2*t)).applyQuaternion(actualZ);
+       shiftB.set(0,flatten*Math.sin(base),.003*Math.sin(2*base)).applyQuaternion(rotationZ);
+       arm.grip.add(shiftA.sub(shiftB).applyQuaternion(wheelPlane));
+     }
      arm.y.copy(arm.radial).negate();arm.z.copy(wheelNormal);
      arm.x.crossVectors(arm.y,arm.z).normalize();
      arm.rotation.setFromRotationMatrix(arm.basis.makeBasis(arm.x,arm.y,arm.z));
@@ -251,12 +271,12 @@ export function makeDriverHands(cfg,wheel,radius){
      }
      arm.hand.position.copy(arm.target);arm.hand.quaternion.copy(arm.rotation);
      arm.wrist.set(...handWrist).applyQuaternion(arm.rotation).add(arm.target);
-     arm.shoulder.set(cfg.driverX+xdir*.143,cfg.eyeY-.505,cfg.eyeZ+.180);
+     arm.shoulder.set(cfg.driverX+xdir*.166,cfg.eyeY-.414,cfg.eyeZ+.082);
      // Keep the elbow below the gauges even when the grip passes over the rim.
-     arm.elbow.copy(arm.shoulder).lerp(arm.wrist,.39);
-     arm.elbow.x+=xdir*.045*(1-n*.60);
-     arm.elbow.y=Math.min(arm.elbow.y-.105,cfg.dashY-.15);
-     arm.elbow.z-=.026;
+     arm.elbow.copy(arm.shoulder).lerp(arm.wrist,.52);
+     arm.elbow.x+=xdir*(.070+.018*Math.abs(gripAngle))*(1-n*.58);
+     arm.elbow.y=Math.min(arm.elbow.y-.103,cfg.dashY-.15);
+     arm.elbow.z-=.034;
      arm.approach.set(0,-.042,0).applyQuaternion(arm.rotation).add(arm.wrist);
      poseSleeve(arm);
    }

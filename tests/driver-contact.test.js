@@ -28,7 +28,7 @@ test('glove tips curl against the back of the actual rim on all five wheels',()=
  for(const [id,cfg] of Object.entries(CABINS)){
    const {wheel,radius,rig,car}=setup(cfg),ell=cfg.wheel==='e34-sport'?.965:1;
    const tube=cfg.wheel==='silver-three'||cfg.wheel==='cut-three'?.017:.018;
-   for(const angle of [-turnLimit,-.60,0,.60,turnLimit]){
+   for(const angle of Array.from({length:31},(_,i)=>(i-15)*turnLimit/15)){
      at(rig,car,angle);
      for(const arm of rig.root.children){
        const hand=arm.getObjectByName('driver-glove'),pos=hand.children[0].geometry.getAttribute('position');
